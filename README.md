@@ -62,7 +62,7 @@ A sidebar beside the Overview, or beside the CVE list and details, in the style 
 Results are grouped as **Recommended**, **Worth considering**, **For your information**, **Couldn't check** and **Passed**. Each one that needs action explains why it matters and **how to fix it**: numbered steps, an **Open …** button that goes to the right System Settings pane, and, where there is one, the Terminal command with **Copy**. Each shows how D-Patch checked (the command and what it returned) and the matching rule in the [macOS Security Compliance Project](https://github.com/usnistgov/macos_security). After making a change, **Check Again** confirms it without running the whole audit. **Ignore This Recommendation** moves one you've decided to leave to an **Ignored** section, and leaves it out of the counts in this audit and later ones (**Stop Ignoring** undoes it). **Save Report…** saves the whole audit as a Markdown file, with every result's steps, commands and evidence, to keep or share. The last audit is kept in `~/Library/Application Support/D-Patch/audit.json`; `D-Patch --audit` runs it from the command line.
 
 ### Automatic scan
-**Settings › General** schedules a daily scan at a chosen time through a LaunchAgent (`~/Library/LaunchAgents/com.damonmatthews.dpatch.autoscan.plist`) that runs `D-Patch --scan --notify`. It runs even when the app is closed. It can notify you when a scan finds CVEs the previous scan didn't (**Notify me when a scan finds something new**), and when a CVE that had no fix gets one (**Settings › General › Fixes › Notify me when a fix becomes available**); both are on by default. A scan that finds nothing new stays quiet. Output goes to `~/Library/Application Support/D-Patch/autoscan.log`.
+**Settings › General** schedules a daily scan at a chosen time through a LaunchAgent (`~/Library/LaunchAgents/com.damonmatthews.dpatch.autoscan.plist`) that runs `D-Patch --scan --notify`. It runs even when the app is closed. It can notify you when a scan finds CVEs the previous scan didn't (**Notify me when a scan finds something new**), and when a CVE that had no fix gets one (**Settings › General › Fixes › Notify me when a fix becomes available**); both are on by default. A scan that finds nothing new stays quiet. Output goes to `~/Library/Application Support/D-Patch/autoscan.log`. The schedule can only be set from a copy of the app that's been moved out of the disk image (e.g. into Applications): macOS runs a quarantined app opened from the disk image or Downloads from a temporary location, and kills scheduled launches of it.
 
 ### Updates
 D-Patch checks GitHub once a day for a newer release and, if there is one, shows a notice with a link to its release page (**View Release**, **Skip This Version** or **Later**). Nothing is downloaded or installed automatically. Turn it off in **Settings › General**, or check any time with **D-Patch › Check for Updates…**. Checks are skipped while demo data is loaded.
@@ -103,7 +103,15 @@ git clone https://github.com/denzil71/D-Patch.git
 cd D-Patch
 ./build.sh            # builds build/D-Patch.app for Apple silicon
 ./build.sh --install  # also copies it to /Applications
-./build.sh --dmg      # also packages dist/D-Patch-<version>.dmg (unsigned)
+./build.sh --dmg      # also packages dist/D-Patch-<version>.dmg
+```
+
+Builds are signed ad hoc unless `SIGN_IDENTITY` names a Developer ID, which also turns on the hardened runtime. With `--dmg`, the app and the DMG are then notarized and stapled if notarytool credentials are set, either a keychain profile or an App Store Connect API key:
+
+```bash
+xcrun notarytool store-credentials dpatch-notary   # once; asks for your Apple ID or API key
+SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=dpatch-notary ./build.sh --dmg
+# or: NOTARY_KEY_PATH=AuthKey_XXXX.p8 NOTARY_KEY_ID=XXXX NOTARY_ISSUER_ID=<uuid>
 ```
 
 The first build takes a minute or so, because it compiles for each architecture.
@@ -144,6 +152,12 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the format check, lint, tests a
    ```
 
 GitHub Actions (`.github/workflows/release.yml`) then checks the tag matches `VERSION` in `build.sh`, runs the tests, builds the DMG and publishes the release. Its notes are the tag's message, GitHub's list of merged pull requests, then the install instructions from `.github/release-footer.md` with the DMG's SHA-256. Only tags of the form `vX.Y.Z` trigger a release.
+
+Releases are signed ad hoc until the repository has these Actions secrets, then they're signed with the Developer ID, notarized and stapled, and the notes use `.github/release-footer-notarized.md` instead:
+
+- `DEVELOPER_ID_P12` — the Developer ID Application certificate with its private key, exported from Keychain Access as a .p12 and base64-encoded (`base64 -i cert.p12 | pbcopy`)
+- `DEVELOPER_ID_P12_PASSWORD` — the password set when exporting it
+- `NOTARY_KEY_P8`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` — an App Store Connect API key (Users and Access › Integrations › Team Keys, Developer access): the .p8 file's contents, its key ID and the issuer ID
 
 ### Running without the window
 
