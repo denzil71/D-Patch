@@ -23,18 +23,9 @@ struct ContentView: View {
                 .disabled(model.isScanning)
                 .help("Scan this Mac against the CVE database (⌘R)")
 
-                Button {
+                PatchButton(count: model.checked.count) {
                     patch = PatchRequest(findings: model.checkedFindings)
-                } label: {
-                    Label(
-                        model.checked.isEmpty ? "Patch Selected" : "Patch Selected (\(model.checked.count))",
-                        systemImage: "bandage"
-                    )
-                    .labelStyle(.titleAndIcon)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.checked.isEmpty)
-                .help("Download and install the fixes for the ticked CVEs")
             }
         }
         .alert(
@@ -63,6 +54,42 @@ struct ContentView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.errorMessage ?? "")
+        }
+    }
+}
+
+/// The toolbar's Patch Selected button. Its width is fixed, sized for "Patch Selected (99+)", so it
+/// doesn't grow as CVEs are ticked; above 99 the count shows as 99+ (the tooltip has the exact number).
+struct PatchButton: View {
+    var count: Int
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label {
+                ZStack {
+                    Text(Self.title(100)).hidden()
+                    Text(Self.title(count))
+                }
+                .monospacedDigit()
+            } icon: {
+                Image(systemName: "bandage")
+            }
+            .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(count == 0)
+        .help(
+            count == 0
+                ? "Download and install the fixes for the ticked CVEs"
+                : "Download and install the fixes for the \(count) ticked CVE\(count == 1 ? "" : "s")")
+    }
+
+    static func title(_ count: Int) -> String {
+        switch count {
+        case 0: return "Patch Selected"
+        case 1...99: return "Patch Selected (\(count))"
+        default: return "Patch Selected (99+)"
         }
     }
 }
