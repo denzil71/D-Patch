@@ -5,7 +5,7 @@
     /// Debug builds only: `DPatch --snapshot out.png [--expand N]` renders the main window offscreen
     /// from the saved results, with the Nth finding (default 0) expanded, to check layout without a screen.
     /// `--patch-sheet` renders the Patch sheet for every finding instead (`--show-script` opens its Script section);
-    /// `--settings` renders the Settings pane. `--show-levels`, `--fix` and `--hide-major` set the list filters.
+    /// `--settings` renders the Settings pane; `--patch-button` the Patch Selected button at several counts. `--show-levels`, `--fix` and `--hide-major` set the list filters.
     enum Snapshot {
         @MainActor
         static func render(to path: String) {
@@ -23,6 +23,34 @@
             model.hideMajorUpgrades = args.contains("--hide-major")
             if let f = model.visible[safe: index] { model.expanded.insert(f.id) }
 
+            if args.contains("--patch-button") {
+                // The toolbar isn't drawn offscreen, so render the Patch Selected button at several counts.
+                let counts = [0, 1, 9, 42, 99, 100, 168]
+                let host = NSHostingView(
+                    rootView: VStack(alignment: .leading, spacing: 8) {
+                        ForEach(counts, id: \.self) { n in
+                            HStack {
+                                PatchButton(count: n) {}
+                                Text("\(n) ticked").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(16)
+                    .background(Color(nsColor: .windowBackgroundColor)))
+                let window = NSWindow(
+                    contentRect: NSRect(x: 0, y: 0, width: 360, height: 320), styleMask: [.titled], backing: .buffered,
+                    defer: false)
+                window.contentView = host
+                RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+                host.setFrameSize(host.fittingSize)
+                host.layoutSubtreeIfNeeded()
+                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                    print("Wrote \(path)")
+                }
+                return
+            }
             if args.contains("--settings") {
                 let host = NSHostingView(rootView: SettingsView().background(Color(nsColor: .windowBackgroundColor)))
                 let window = NSWindow(
