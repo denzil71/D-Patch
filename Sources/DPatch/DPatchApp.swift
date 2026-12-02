@@ -62,6 +62,11 @@ struct DPatchApp: App {
                     .keyboardShortcut("r")
                     .disabled(model.isScanning)
             }
+            CommandGroup(after: .toolbar) {
+                Button("Collapse All CVEs") { model.collapseAll() }
+                    .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                    .disabled(model.expanded.isEmpty)
+            }
         }
 
         Settings {

@@ -148,6 +148,12 @@ private struct ListHeader: View {
                     .help("Show them with Settings › General › Show CVEs with no fix yet")
             }
             Spacer()
+            if !model.expanded.isEmpty {
+                Button("Collapse All") { model.collapseAll() }
+                    .buttonStyle(.link)
+                    .help("Close every expanded CVE (⌥⌘←)")
+                if !model.checked.isEmpty { Divider().frame(height: 12) }
+            }
             if !model.checked.isEmpty {
                 let hidden = model.hiddenCheckedCount
                 Text("\(model.checked.count) ticked" + (hidden > 0 ? " (\(hidden) not shown)" : ""))
