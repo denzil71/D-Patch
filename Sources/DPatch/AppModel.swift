@@ -178,6 +178,11 @@ final class AppModel: ObservableObject {
         if expanded.contains(f.id) { expanded.remove(f.id) } else { expanded.insert(f.id) }
     }
 
+    /// Closes every expanded finding, including ones the filters or date hide.
+    func collapseAll() {
+        withAnimation(.easeInOut(duration: 0.22)) { expanded.removeAll() }
+    }
+
     /// Ticks or unticks every finding currently shown that has a fix.
     func setAllVisible(_ on: Bool) {
         let ids = visible.filter { $0.fix != nil }.map(\.id)
