@@ -30,7 +30,7 @@ A macOS app that checks the software on this Mac against CVEs from the NVD (Nati
 - **macOS updates** — when Apple Software Update offers a macOS update, it's shown at the top of the list, even when no CVE needs it or the list is empty, with **Open Software Update** to install it. A new major version is marked **Major upgrade**.
 - **Left** — dates on which CVEs were published, each with a count of CVEs per severity: critical (red), high (orange), medium (yellow), low (grey) and unscored (purple). **All dates** shows everything.
 - **Right** — the CVEs for the selected date, grouped by the **Order by** menu above the list (remembered between launches):
-  - **Severity** — Critical, High, Medium, Low and Unscored CVEs that have a fix, then **No fix yet**.
+  - **Severity** — Critical, High, Medium, Low and Unscored CVEs that have a fix, then the same levels for CVEs with **No fix yet**.
   - **Package** — one group per installed item, A to Z; within each, CVEs with a fix first, by severity.
 
   Each group has a separator, which stays at the top while its CVEs scroll, with **Expand All** and **Collapse All** for that group. Each shows badges for the databases it appears in (**NVD**, **KEV** in red, **OSV**, **EUVD**). Expand one to see its description, the installed version, the fixed version, the fix, its CVSS vector, the **Databases** listing it (with links, GitHub Advisory and EUVD IDs, and CISA's note for exploited CVEs) and references. Search by CVE ID, app or keyword. **Collapse All** in the list header (or **View › Collapse All CVEs**, ⌥⌘←) closes every expanded CVE.
