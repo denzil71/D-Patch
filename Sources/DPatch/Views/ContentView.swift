@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The main window: the library sidebar, the CVE list and the selected CVE's details.
+/// The main window: the library sidebar, then the Overview, or the CVE list beside the selected
+/// CVE's details.
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject private var updates = UpdateChecker.shared
@@ -9,11 +10,15 @@ struct ContentView: View {
         NavigationSplitView {
             LibrarySidebar()
                 .navigationSplitViewColumnWidth(min: 200, ideal: 236, max: 320)
-        } content: {
-            CVEListPane()
-                .navigationSplitViewColumnWidth(min: 360, ideal: 460)
         } detail: {
-            DetailPane()
+            if model.sidebar == .overview {
+                OverviewView()
+            } else {
+                HSplitView {
+                    CVEListPane().frame(minWidth: 360, idealWidth: 460, maxWidth: 640)
+                    DetailPane()
+                }
+            }
         }
         .navigationTitle(title)
         .navigationSubtitle(subtitle)
@@ -63,6 +68,7 @@ struct ContentView: View {
 
     private var title: String {
         switch model.sidebar ?? .all {
+        case .overview: "Overview"
         case .attention: "Needs Attention"
         case .all: "All CVEs"
         case .fixable: "Fixable Now"
@@ -73,14 +79,17 @@ struct ContentView: View {
 
     /// "72 CVEs · 2 fixable now · 70 waiting for a fix", for what the view holds (before filters).
     private var subtitle: String {
-        guard model.result != nil else { return "" }
+        guard let result = model.result else { return "" }
         let view = model.sidebar ?? .all
+        if view == .overview {
+            return "Last scan \(result.scannedAt.formatted(date: .abbreviated, time: .shortened))"
+        }
         let inView = model.entries.filter(view.includes)
         let n = inView.count
         let fixable = inView.filter(\.isFixable).count
         let cves = "\(n) CVE\(n == 1 ? "" : "s")"
         switch view {
-        case .all: return "\(cves) · \(fixable) fixable now · \(n - fixable) waiting for a fix"
+        case .overview, .all: return "\(cves) · \(fixable) fixable now · \(n - fixable) waiting for a fix"
         case .fixable:
             let updates = Set(inView.flatMap(\.fixes).map(\.key)).count
             return "\(cves) · \(updates) update\(updates == 1 ? "" : "s") available"

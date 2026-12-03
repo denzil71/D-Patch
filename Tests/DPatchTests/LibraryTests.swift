@@ -79,4 +79,45 @@ import Testing
         #expect(a.key == b.key)
         #expect(a.key != Fixtures.fix(.brewCask, "curl", to: "8.6.0").key)
     }
+
+    @Test func oneAvailableUpdatePerFixMostSevereFirst() {
+        let curl = Fixtures.item(.formula, name: "curl", version: "8.4.0", aliases: ["curl"])
+        let fix = Fixtures.fix(.brewFormula, "curl", to: "8.6.0")
+        let updates = AvailableUpdate.make(
+            findings + [
+                finding("CVE-C1", curl, .medium, score: 5, fix: fix),
+                finding("CVE-C2", curl, .critical, score: 9.8, fix: fix),
+            ])
+        #expect(updates.map(\.item.name) == ["curl", "Microsoft Outlook", "python@3.14"])
+        #expect(updates[0].cveIDs == ["CVE-C1", "CVE-C2"])
+        #expect(updates[0].top.id == "CVE-C2")
+        #expect(updates[1].fixesExploited)
+    }
+
+    @Test func overviewHeadlines() {
+        let entries = CVEEntry.make(findings)
+        let s = OverviewSummary(entries: entries, updates: 2)
+        #expect(s.headline == "1 critical vulnerability on this Mac")
+        #expect(
+            s.detail
+                == "4 CVEs affect software you have installed. 2 can be fixed by 2 updates now, including one being exploited in the wild."
+        )
+        #expect(s.tone == .critical)
+
+        let none = OverviewSummary(entries: [], updates: 0)
+        #expect(none.headline == "No known vulnerabilities" && none.tone == .clear)
+
+        let py = CVEEntry.make([
+            finding("CVE-PY", python, .high, fix: Fixtures.fix(.brewFormula, "python@3.14", to: "3.14.11"))
+        ])
+        #expect(OverviewSummary(entries: py, updates: 1).headline == "1 update available")
+
+        let ossl = CVEEntry.make([finding("CVE-OSSL", ssl3, .high), finding("CVE-OSSL", ssl4, .high)])
+        let waiting = OverviewSummary(entries: ossl, updates: 0)
+        #expect(waiting.headline == "Nothing to update yet" && waiting.tone == .warning)
+        #expect(
+            waiting.detail
+                == "1 CVE affects software you have installed. None can be fixed by an update yet; D-Patch checks again on every scan."
+        )
+    }
 }

@@ -63,10 +63,11 @@ struct DPatchApp: App {
                     .disabled(model.isScanning)
             }
             CommandGroup(after: .toolbar) {
-                Button("Needs Attention") { model.sidebar = .attention }.keyboardShortcut("1")
-                Button("All CVEs") { model.sidebar = .all }.keyboardShortcut("2")
-                Button("Fixable Now") { model.sidebar = .fixable }.keyboardShortcut("3")
-                Button("Exploited") { model.sidebar = .exploited }.keyboardShortcut("4")
+                Button("Overview") { model.sidebar = .overview }.keyboardShortcut("1")
+                Button("Needs Attention") { model.sidebar = .attention }.keyboardShortcut("2")
+                Button("All CVEs") { model.sidebar = .all }.keyboardShortcut("3")
+                Button("Fixable Now") { model.sidebar = .fixable }.keyboardShortcut("4")
+                Button("Exploited") { model.sidebar = .exploited }.keyboardShortcut("5")
                 Divider()
             }
         }

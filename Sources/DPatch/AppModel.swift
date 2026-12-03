@@ -30,7 +30,7 @@ final class AppModel: ObservableObject {
     @Published var status = ""
     @Published var errorMessage: String?
     /// The sidebar view or package being shown.
-    @Published var sidebar: SidebarItem? = .all {
+    @Published var sidebar: SidebarItem? = .overview {
         didSet { if sidebar != oldValue { selection = [] } }
     }
     /// CVEs selected in the list (by CVE ID), shown in the details pane. Selecting doesn't tick anything.
@@ -131,6 +131,22 @@ final class AppModel: ObservableObject {
     func count(_ item: SidebarItem) -> Int { entries.filter(item.includes).count }
 
     func package(_ key: String) -> PackageSummary? { packages.first { $0.id == key } }
+
+    /// Updates that can be installed now, most severe first.
+    var availableUpdates: [AvailableUpdate] { AvailableUpdate.make(shown) }
+
+    /// Shows one CVE in the list: its view, with it selected.
+    func show(_ entry: CVEEntry, in view: SidebarItem) {
+        sidebar = view
+        selection = [entry.id]
+    }
+
+    /// Shows All CVEs at one severity level.
+    func showLevel(_ level: Severity) {
+        clearFilters()
+        severityFilter = [level]
+        sidebar = .all
+    }
 
     // MARK: List
 

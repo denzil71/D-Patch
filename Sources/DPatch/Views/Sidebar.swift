@@ -11,6 +11,12 @@ struct LibrarySidebar: View {
         let apps = packages.filter { !$0.isHomebrew }
         List(selection: $model.sidebar) {
             Section {
+                Label {
+                    Text("Overview")
+                } icon: {
+                    Image(systemName: "checkmark.shield").foregroundStyle(Color.accentColor)
+                }
+                .tag(SidebarItem.overview)
                 ViewRow(
                     title: "Needs attention", systemImage: "exclamationmark.circle", tint: .red,
                     count: model.count(.attention)

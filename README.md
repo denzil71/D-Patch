@@ -27,15 +27,22 @@ A macOS app that checks the software on this Mac against CVEs from the NVD (Nati
   CVEs without such an update are still listed, marked **No fix yet**, with the fixed version where the vendor names one. They can't be ticked; scan again later. To leave them out of the list and the scan notification, turn off **Settings › General › Show CVEs with no fix yet** (on by default); the list header then says how many are hidden.
 
 ### Window
-Three columns, in the style of Mail (design by Robin, "A2"):
+A sidebar beside the Overview, or beside the CVE list and details, in the style of Mail (design by Robin, "A2"):
 
-- **Sidebar** — the views, each with its count:
+- **Overview** — the home screen. A headline (e.g. "1 critical vulnerability on this Mac", "2 updates available" or "Nothing to update yet") and what it adds up to, with **Update N Items…** for every available update and **Scan Now**. Below it:
+  - **Needs attention** — up to five critical or exploited CVEs, each with its fix or No fix yet; click one to see it.
+  - **Ready to update** — each available update with what it upgrades, the CVEs it fixes and their highest severity; tick the ones you want (or **Select All**) and click **Update N Items**.
+  - **By severity** — how many CVEs at each level; click one to list them.
+  - **Scanning** — when the daily scan runs and which databases are checked, with a link to Settings.
+
+  A banner at the top shows any macOS update Apple Software Update offers.
+- **Sidebar** — the Overview, then the views, each with its count:
   - **Needs attention** — CVEs scored Critical, plus any on CISA's Known Exploited Vulnerabilities list.
   - **All CVEs**.
   - **Fixable now** — CVEs an available update fixes.
   - **Exploited** — CVEs on CISA's exploited list.
 
-  Below them, every affected package under **Homebrew** (formulae and casks) and **Applications** (apps and macOS), each with a dot for its highest severity, its number of CVEs, and a blue arrow when an update is available. The last scan is at the bottom (a warning sign there lists any problems the scan had). ⌘1–⌘4 switch between the views.
+  Below them, every affected package under **Homebrew** (formulae and casks) and **Applications** (apps and macOS), each with a dot for its highest severity, its number of CVEs, and a blue arrow when an update is available. The last scan is at the bottom (a warning sign there lists any problems the scan had). ⌘1–⌘5 switch between the Overview and the views.
 - **List** — the CVEs in the chosen view under **Fixable now** and **No fix yet**. Each row shows the affected software (or, on a package's page, the CVE ID), **KEV** if it's being exploited, its severity, and the update that fixes it (e.g. **↑ 8.6.0 in Homebrew**) or **No fix yet**. A CVE that affects several items (openssl@3 and openssl@4) is listed once. A package's page has a header with its version, source and its own **Update…** button. When Apple Software Update offers a macOS update, a banner at the top says so, with **Open Software Update** (a new major version is marked **Major upgrade**).
 - **Details** — click a CVE to see it: its severity and databases (**NVD**, **OSV**, **EUVD**, **Exploited**), how to fix it for each affected item with **Include in update**, its description, CVSS vector, publication date, the databases listing it (with links, GitHub Advisory and EUVD IDs, and CISA's note for exploited CVEs) and references. **Open in NVD** and **⋯** (Copy CVE ID, Copy Update Command) are at the top. ⌘-click or ⇧-click selects several: up to five show as cards, more as counts by severity, fix status and software, with **Include N Fixable in Update**, **Copy CVE IDs** and **Open in NVD**.
 - **Selecting and ticking are separate.** Selecting a CVE only shows it. Tick the box on a row (or **Include in update**, or **Select all fixable**) to choose its *update*: ticking one update covers every CVE it fixes. The bar at the foot of the list says how many updates are ticked, with **Deselect All**; ticked updates stay ticked when you change view or filter.
