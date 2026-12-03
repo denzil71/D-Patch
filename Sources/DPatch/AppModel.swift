@@ -28,6 +28,59 @@ enum FixKind: String, CaseIterable, Identifiable {
     }
 }
 
+/// How the list is ordered, and so grouped.
+enum ListOrder: String, CaseIterable, Identifiable {
+    case severity = "Severity"
+    case package = "Package"
+
+    var id: String { rawValue }
+}
+
+/// The CVEs under one separator in the list: a severity level (or No fix yet), or one installed item.
+struct FindingGroup: Identifiable {
+    var id: String
+    var title: String
+    /// After the title: the installed version, for a package.
+    var detail: String?
+    /// The level of a severity group, for its colour.
+    var severity: Severity?
+    var findings: [Finding]
+
+    /// Groups the findings for the chosen order, each group in list order. By severity: fixable CVEs
+    /// from critical to unscored, then No fix yet. By package: one group per installed item, A to Z.
+    static func make(_ findings: [Finding], by order: ListOrder) -> [FindingGroup] {
+        let sorted = findings.sorted(by: Finding.listOrder)
+        switch order {
+        case .severity:
+            var groups: [FindingGroup] = Severity.allCases.reversed().compactMap { level in
+                let found = sorted.filter { $0.fix != nil && $0.cve.severity == level }
+                guard !found.isEmpty else { return nil }
+                return FindingGroup(
+                    id: "severity:\(level.rawValue)", title: level.label, severity: level, findings: found)
+            }
+            let unfixed = sorted.filter { $0.fix == nil }
+            if !unfixed.isEmpty { groups.append(FindingGroup(id: "nofix", title: "No fix yet", findings: unfixed)) }
+            return groups
+        case .package:
+            // Dictionary(grouping:) keeps each group's findings in list order.
+            return Dictionary(grouping: sorted, by: \.item.key).values.map { found in
+                FindingGroup(
+                    id: "item:\(found[0].item.key)", title: found[0].item.name, detail: found[0].item.version,
+                    findings: found)
+            }
+            .sorted { a, b in
+                let order = sortName(a.title).localizedStandardCompare(sortName(b.title))
+                return order == .orderedSame ? a.id < b.id : order == .orderedAscending
+            }
+        }
+    }
+
+    /// App names can start with invisible marks ("\u{200E}WhatsApp") that would sort them first.
+    private static func sortName(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }))
+    }
+}
+
 struct DaySummary: Identifiable {
     var day: Date
     /// Distinct CVEs per severity published that day.
@@ -49,6 +102,9 @@ final class AppModel: ObservableObject {
     @Published var severityFilter: Set<Severity> = []
     @Published var fixFilter: FixKind?
     @Published var hideMajorUpgrades = false
+    @Published var order: ListOrder = Prefs.listOrder {
+        didSet { Prefs.listOrder = order }
+    }
     /// Settings › General › Show CVEs with no fix yet.
     @Published var showUnfixed = Prefs.showUnfixed {
         didSet { if !showUnfixed, fixFilter == FixKind.none { fixFilter = nil } }
@@ -158,6 +214,17 @@ final class AppModel: ObservableObject {
             }
         }
         return list
+    }
+
+    /// The visible findings under their separators, for the chosen order.
+    var groups: [FindingGroup] { FindingGroup.make(visible, by: order) }
+
+    /// Expands or collapses every CVE in one group.
+    func setExpanded(_ group: FindingGroup, _ on: Bool) {
+        let ids = group.findings.map(\.id)
+        withAnimation(.easeInOut(duration: 0.22)) {
+            if on { expanded.formUnion(ids) } else { expanded.subtract(ids) }
+        }
     }
 
     var checkedFindings: [Finding] { findings.filter { checked.contains($0.id) } }

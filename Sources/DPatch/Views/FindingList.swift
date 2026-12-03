@@ -29,19 +29,24 @@ struct FindingList: View {
                         emptyState
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
+                        ListHeader(visible: visible)
+                            .padding(.horizontal, 16)
+                            .background(.bar)
+                        Divider()
                         // Not a List: on macOS its rows keep their first height, so an expanded row has no room.
+                        // Each group's separator stays at the top while its CVEs scroll under it.
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                                Section {
-                                    ForEach(visible) { f in
-                                        FindingRow(finding: f)
-                                            .padding(.horizontal, 16)
-                                        Divider().padding(.leading, 16)
+                                ForEach(model.groups) { group in
+                                    Section {
+                                        ForEach(group.findings) { f in
+                                            FindingRow(finding: f)
+                                                .padding(.horizontal, 16)
+                                            Divider().padding(.leading, 16)
+                                        }
+                                    } header: {
+                                        GroupHeader(group: group)
                                     }
-                                } header: {
-                                    ListHeader(visible: visible)
-                                        .padding(.horizontal, 16)
-                                        .background(.bar)
                                 }
                             }
                         }
@@ -126,6 +131,51 @@ private struct MacOSUpdatesBanner: View {
     }
 }
 
+/// The separator above a group: its name and size, and Expand All / Collapse All for its CVEs.
+private struct GroupHeader: View {
+    @EnvironmentObject var model: AppModel
+    let group: FindingGroup
+
+    var body: some View {
+        let ids = group.findings.map(\.id)
+        let open = ids.filter { model.expanded.contains($0) }.count
+        let fixable = group.findings.filter { $0.fix != nil }.count
+        HStack(spacing: 8) {
+            if let level = group.severity {
+                Circle().fill(level.color).frame(width: 8, height: 8)
+            }
+            Text(group.title).fontWeight(.semibold)
+            if let detail = group.detail {
+                Text(detail).foregroundStyle(.secondary)
+            }
+            Text(summary(fixable: fixable))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button("Expand All") { model.setExpanded(group, true) }
+                .buttonStyle(.link)
+                .disabled(open == ids.count)
+            Button("Collapse All") { model.setExpanded(group, false) }
+                .buttonStyle(.link)
+                .disabled(open == 0)
+        }
+        .font(.callout)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 5)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    /// "· 4 CVEs", and for a package that mixes them, how many are fixable.
+    private func summary(fixable: Int) -> String {
+        let n = group.findings.count
+        var s = "· \(n) CVE\(n == 1 ? "" : "s")"
+        if group.severity == nil, group.id != "nofix", fixable != n {
+            s += fixable == 0 ? ", no fix yet" : ", \(fixable) fixable"
+        }
+        return s
+    }
+}
+
 private struct ListHeader: View {
     @EnvironmentObject var model: AppModel
     var visible: [Finding]
@@ -197,9 +247,12 @@ struct FindingRow: View {
                         SeverityTag(severity: cve.severity, score: cve.score)
                         Text(cve.id).font(.body.monospaced().weight(.medium))
                         SourceBadges(records: finding.databases)
-                        Text("\(finding.item.name) \(finding.item.version)")
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        // In package order the group's separator already names the item.
+                        if model.order != .package {
+                            Text("\(finding.item.name) \(finding.item.version)")
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                         Spacer(minLength: 8)
                         if let fix = finding.fix {
                             Text("→ \(FixResolver.plain(fix.toVersion))")
@@ -479,6 +532,17 @@ private struct FilterBar: View {
 
     var body: some View {
         HStack(spacing: 14) {
+            HStack(spacing: 6) {
+                Text("Order by")
+                Picker("Order by", selection: $model.order) {
+                    ForEach(ListOrder.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .help("Group the CVEs by severity or by installed package")
+            }
+
             HStack(spacing: 6) {
                 ForEach(model.severitiesFound, id: \.self) { level in
                     SeverityChip(level: level, on: isShown(level)) { toggle(level) }

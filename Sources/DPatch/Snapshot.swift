@@ -21,6 +21,9 @@
                 model.fixFilter = ["homebrew": .homebrew, "appStore": .appStore, "apple": .apple][v]
             }
             model.hideMajorUpgrades = args.contains("--hide-major")
+            if let i = args.firstIndex(of: "--order"), let v = args[safe: i + 1] {
+                model.order = ListOrder.allCases.first { $0.rawValue.lowercased() == v.lowercased() } ?? .severity
+            }
             if let f = model.visible[safe: index] { model.expanded.insert(f.id) }
 
             if args.contains("--patch-button") {
