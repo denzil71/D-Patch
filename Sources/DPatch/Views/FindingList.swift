@@ -169,7 +169,7 @@ private struct GroupHeader: View {
     private func summary(fixable: Int) -> String {
         let n = group.findings.count
         var s = "· \(n) CVE\(n == 1 ? "" : "s")"
-        if group.severity == nil, group.id != "nofix", fixable != n {
+        if group.severity == nil, fixable != n {
             s += fixable == 0 ? ", no fix yet" : ", \(fixable) fixable"
         }
         return s

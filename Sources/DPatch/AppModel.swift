@@ -40,27 +40,29 @@ enum ListOrder: String, CaseIterable, Identifiable {
 struct FindingGroup: Identifiable {
     var id: String
     var title: String
-    /// After the title: the installed version, for a package.
+    /// After the title: the installed version of a package, or "No fix yet" for a severity group.
     var detail: String?
     /// The level of a severity group, for its colour.
     var severity: Severity?
     var findings: [Finding]
 
     /// Groups the findings for the chosen order, each group in list order. By severity: fixable CVEs
-    /// from critical to unscored, then No fix yet. By package: one group per installed item, A to Z.
+    /// from critical to unscored, then those with no fix yet, from critical to unscored. By package:
+    /// one group per installed item, A to Z.
     static func make(_ findings: [Finding], by order: ListOrder) -> [FindingGroup] {
         let sorted = findings.sorted(by: Finding.listOrder)
         switch order {
         case .severity:
-            var groups: [FindingGroup] = Severity.allCases.reversed().compactMap { level in
-                let found = sorted.filter { $0.fix != nil && $0.cve.severity == level }
-                guard !found.isEmpty else { return nil }
-                return FindingGroup(
-                    id: "severity:\(level.rawValue)", title: level.label, severity: level, findings: found)
+            // Fixable CVEs level by level, then those with no fix yet, level by level.
+            return [true, false].flatMap { fixed in
+                Severity.allCases.reversed().compactMap { level -> FindingGroup? in
+                    let found = sorted.filter { ($0.fix != nil) == fixed && $0.cve.severity == level }
+                    guard !found.isEmpty else { return nil }
+                    return FindingGroup(
+                        id: "severity:\(level.rawValue)\(fixed ? "" : ":nofix")", title: level.label,
+                        detail: fixed ? nil : "No fix yet", severity: level, findings: found)
+                }
             }
-            let unfixed = sorted.filter { $0.fix == nil }
-            if !unfixed.isEmpty { groups.append(FindingGroup(id: "nofix", title: "No fix yet", findings: unfixed)) }
-            return groups
         case .package:
             // Dictionary(grouping:) keeps each group's findings in list order.
             return Dictionary(grouping: sorted, by: \.item.key).values.map { found in

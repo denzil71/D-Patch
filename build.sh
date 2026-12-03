@@ -6,8 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="0.8.0"
-BUILD_NUMBER="17"
+VERSION="0.8.1"
+BUILD_NUMBER="18"
 MIN_MACOS="14.0"
 APP="build/D-Patch.app"
 

@@ -25,12 +25,18 @@ import Testing
         ]
     }
 
-    @Test func bySeverityThenNoFixYet() {
-        let groups = FindingGroup.make(findings, by: .severity)
-        #expect(groups.map(\.title) == ["Critical", "High", "Low", "Unscored", "No fix yet"])
-        #expect(groups.map { $0.findings.map(\.cve.id) } == [["E"], ["C", "D"], ["A"], ["F"], ["B"]])
-        #expect(groups.first?.severity == .critical)
-        #expect(groups.last?.severity == nil)
+    @Test func bySeverityThenNoFixYetBySeverity() {
+        let groups = FindingGroup.make(findings + [finding("G", ffmpeg, .low, fixed: false)], by: .severity)
+        #expect(groups.map(\.title) == ["Critical", "High", "Low", "Unscored", "Critical", "Low"])
+        #expect(groups.map(\.detail) == [nil, nil, nil, nil, "No fix yet", "No fix yet"])
+        #expect(groups.map { $0.findings.map(\.cve.id) } == [["E"], ["C", "D"], ["A"], ["F"], ["B"], ["G"]])
+        #expect(groups.map(\.severity) == [.critical, .high, .low, .unscored, .critical, .low])
+        #expect(Set(groups.map(\.id)).count == groups.count)
+    }
+
+    @Test func aMacWithOnlyUnfixedCVEsStillGetsALevelPerSeparator() {
+        let unfixed = [finding("H", curl, .high, fixed: false), finding("M", curl, .medium, fixed: false)]
+        #expect(FindingGroup.make(unfixed, by: .severity).map(\.title) == ["High", "Medium"])
     }
 
     @Test func byPackageAToZWithFixableFirst() {
