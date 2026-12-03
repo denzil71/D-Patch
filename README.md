@@ -1,6 +1,6 @@
 # D-Patch
 
-A macOS app that checks the software on this Mac against CVEs from the NVD (National Vulnerability Database) and lists the ones that affect it, with the update that fixes each one where there is one. Tick the CVEs you want to patch and click **Patch Selected** to install the updates.
+A macOS app that checks the software on this Mac against CVEs from the NVD (National Vulnerability Database) and lists the ones that affect it, with the update that fixes each one where there is one. Tick the updates you want and click **Update** to install them.
 
 ## Features
 
@@ -27,15 +27,20 @@ A macOS app that checks the software on this Mac against CVEs from the NVD (Nati
   CVEs without such an update are still listed, marked **No fix yet**, with the fixed version where the vendor names one. They can't be ticked; scan again later. To leave them out of the list and the scan notification, turn off **Settings › General › Show CVEs with no fix yet** (on by default); the list header then says how many are hidden.
 
 ### Window
-- **macOS updates** — when Apple Software Update offers a macOS update, it's shown at the top of the list, even when no CVE needs it or the list is empty, with **Open Software Update** to install it. A new major version is marked **Major upgrade**.
-- **Left** — dates on which CVEs were published, each with a count of CVEs per severity: critical (red), high (orange), medium (yellow), low (grey) and unscored (purple). **All dates** shows everything.
-- **Right** — the CVEs for the selected date, grouped by the **Order by** menu above the list (remembered between launches):
-  - **Severity** — Critical, High, Medium, Low and Unscored CVEs that have a fix, then the same levels for CVEs with **No fix yet**.
-  - **Package** — one group per installed item, A to Z; within each, CVEs with a fix first, by severity.
+Three columns, in the style of Mail (design by Robin, "A2"):
 
-  Each group has a separator, which stays at the top while its CVEs scroll, with **Expand All** and **Collapse All** for that group. Each shows badges for the databases it appears in (**NVD**, **KEV** in red, **OSV**, **EUVD**). Expand one to see its description, the installed version, the fixed version, the fix, its CVSS vector, the **Databases** listing it (with links, GitHub Advisory and EUVD IDs, and CISA's note for exploited CVEs) and references. Search by CVE ID, app or keyword. **Collapse All** in the list header (or **View › Collapse All CVEs**, ⌥⌘←) closes every expanded CVE.
-- **Filters** — above the list: severity chips (click one to hide or show that level), a **Fix** menu (Homebrew, App Store, Apple Software Update or No fix yet) and **Hide major macOS upgrades** (CVEs whose only fix is a new major macOS version). The date counts follow the filters. Ticked CVEs that a filter hides stay ticked and are still patched; the list header says how many are not shown.
-- **Patch Selected** — lists the updates that will close the ticked CVEs (one update can close several), with any warnings (apps to quit, administrator password, restart, major macOS upgrade). **Patch Now** runs them in your terminal app, so you can follow the output and answer password prompts; when it finishes, D-Patch rescans and the list updates by itself. **Save Script…** saves the same steps as a bash script to run later (it asks before changing anything; `-y` skips the prompt). Run scripts are kept in `~/Library/Application Support/D-Patch/runs`.
+- **Sidebar** — the views, each with its count:
+  - **Needs attention** — CVEs scored Critical, plus any on CISA's Known Exploited Vulnerabilities list.
+  - **All CVEs**.
+  - **Fixable now** — CVEs an available update fixes.
+  - **Exploited** — CVEs on CISA's exploited list.
+
+  Below them, every affected package under **Homebrew** (formulae and casks) and **Applications** (apps and macOS), each with a dot for its highest severity, its number of CVEs, and a blue arrow when an update is available. The last scan is at the bottom (a warning sign there lists any problems the scan had). ⌘1–⌘4 switch between the views.
+- **List** — the CVEs in the chosen view under **Fixable now** and **No fix yet**. Each row shows the affected software (or, on a package's page, the CVE ID), **KEV** if it's being exploited, its severity, and the update that fixes it (e.g. **↑ 8.6.0 in Homebrew**) or **No fix yet**. A CVE that affects several items (openssl@3 and openssl@4) is listed once. A package's page has a header with its version, source and its own **Update…** button. When Apple Software Update offers a macOS update, a banner at the top says so, with **Open Software Update** (a new major version is marked **Major upgrade**).
+- **Details** — click a CVE to see it: its severity and databases (**NVD**, **OSV**, **EUVD**, **Exploited**), how to fix it for each affected item with **Include in update**, its description, CVSS vector, publication date, the databases listing it (with links, GitHub Advisory and EUVD IDs, and CISA's note for exploited CVEs) and references. **Open in NVD** and **⋯** (Copy CVE ID, Copy Update Command) are at the top. ⌘-click or ⇧-click selects several: up to five show as cards, more as counts by severity, fix status and software, with **Include N Fixable in Update**, **Copy CVE IDs** and **Open in NVD**.
+- **Selecting and ticking are separate.** Selecting a CVE only shows it. Tick the box on a row (or **Include in update**, or **Select all fixable**) to choose its *update*: ticking one update covers every CVE it fixes. The bar at the foot of the list says how many updates are ticked, with **Deselect All**; ticked updates stay ticked when you change view or filter.
+- **Sort and Filter** (toolbar) — sort by severity, package or date published (remembered between launches); show only some severity levels; filter by fix source (Homebrew, App Store, Apple Software Update or No fix yet); hide CVEs whose only fix is a new major macOS version. Search by CVE ID, app or keyword.
+- **Update** (toolbar, or the list's bar) — lists the ticked updates and the CVEs they close, with any warnings (apps to quit, administrator password, restart, major macOS upgrade). **Patch Now** runs them in your terminal app, so you can follow the output and answer password prompts; when it finishes, D-Patch rescans and the list updates by itself. **Save Script…** saves the same steps as a bash script to run later (it asks before changing anything; `-y` skips the prompt). Run scripts are kept in `~/Library/Application Support/D-Patch/runs`.
 
 ### Automatic scan
 **Settings › General** schedules a daily scan at a chosen time through a LaunchAgent (`~/Library/LaunchAgents/com.damonmatthews.dpatch.autoscan.plist`) that runs `D-Patch --scan --notify`. It runs even when the app is closed and can post a notification when it finishes. Output goes to `~/Library/Application Support/D-Patch/autoscan.log`.

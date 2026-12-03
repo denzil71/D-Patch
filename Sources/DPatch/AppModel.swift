@@ -1,11 +1,6 @@
 import Foundation
 import SwiftUI
 
-enum DayFilter: Hashable {
-    case all
-    case day(Date)
-}
-
 /// Fix sources the list can be filtered by, and CVEs with no fix yet.
 enum FixKind: String, CaseIterable, Identifiable {
     case homebrew = "Homebrew"
@@ -28,78 +23,23 @@ enum FixKind: String, CaseIterable, Identifiable {
     }
 }
 
-/// How the list is ordered, and so grouped.
-enum ListOrder: String, CaseIterable, Identifiable {
-    case severity = "Severity"
-    case package = "Package"
-
-    var id: String { rawValue }
-}
-
-/// The CVEs under one separator in the list: a severity level (or No fix yet), or one installed item.
-struct FindingGroup: Identifiable {
-    var id: String
-    var title: String
-    /// After the title: the installed version of a package, or "No fix yet" for a severity group.
-    var detail: String?
-    /// The level of a severity group, for its colour.
-    var severity: Severity?
-    var findings: [Finding]
-
-    /// Groups the findings for the chosen order, each group in list order. By severity: fixable CVEs
-    /// from critical to unscored, then those with no fix yet, from critical to unscored. By package:
-    /// one group per installed item, A to Z.
-    static func make(_ findings: [Finding], by order: ListOrder) -> [FindingGroup] {
-        let sorted = findings.sorted(by: Finding.listOrder)
-        switch order {
-        case .severity:
-            // Fixable CVEs level by level, then those with no fix yet, level by level.
-            return [true, false].flatMap { fixed in
-                Severity.allCases.reversed().compactMap { level -> FindingGroup? in
-                    let found = sorted.filter { ($0.fix != nil) == fixed && $0.cve.severity == level }
-                    guard !found.isEmpty else { return nil }
-                    return FindingGroup(
-                        id: "severity:\(level.rawValue)\(fixed ? "" : ":nofix")", title: level.label,
-                        detail: fixed ? nil : "No fix yet", severity: level, findings: found)
-                }
-            }
-        case .package:
-            // Dictionary(grouping:) keeps each group's findings in list order.
-            return Dictionary(grouping: sorted, by: \.item.key).values.map { found in
-                FindingGroup(
-                    id: "item:\(found[0].item.key)", title: found[0].item.name, detail: found[0].item.version,
-                    findings: found)
-            }
-            .sorted { a, b in
-                let order = sortName(a.title).localizedStandardCompare(sortName(b.title))
-                return order == .orderedSame ? a.id < b.id : order == .orderedAscending
-            }
-        }
-    }
-
-    /// App names can start with invisible marks ("\u{200E}WhatsApp") that would sort them first.
-    private static func sortName(_ s: String) -> String {
-        String(String.UnicodeScalarView(s.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }))
-    }
-}
-
-struct DaySummary: Identifiable {
-    var day: Date
-    /// Distinct CVEs per severity published that day.
-    var counts: [Severity: Int]
-    var id: Date { day }
-}
-
 @MainActor
 final class AppModel: ObservableObject {
     @Published var result: ScanResult?
     @Published var isScanning = false
     @Published var status = ""
     @Published var errorMessage: String?
-    @Published var filter: DayFilter? = .all
-    @Published var checked: Set<String> = []
-    @Published var expanded: Set<String> = []
+    /// The sidebar view or package being shown.
+    @Published var sidebar: SidebarItem? = .all {
+        didSet { if sidebar != oldValue { selection = [] } }
+    }
+    /// CVEs selected in the list (by CVE ID), shown in the details pane. Selecting doesn't tick anything.
+    @Published var selection: Set<String> = []
+    /// Updates ticked for the next update, by `Fix.key`.
+    @Published var ticked: Set<String> = []
     @Published var search = ""
+    /// The update sheet, when it's open.
+    @Published var patchRequest: PatchRequest?
     /// List filters; an empty severity set shows every level.
     @Published var severityFilter: Set<Severity> = []
     @Published var fixFilter: FixKind?
@@ -135,7 +75,14 @@ final class AppModel: ObservableObject {
 
     func load() {
         result = Storage.load(ScanResult.self, from: Storage.resultsURL)
-        checked.formIntersection(Set(fixable.map(\.id)))
+        pruneToResult()
+    }
+
+    /// Drops ticks, selections and a package view that the latest results no longer have.
+    private func pruneToResult() {
+        ticked.formIntersection(Set(findings.compactMap(\.fix?.key)))
+        selection.formIntersection(Set(findings.map(\.cve.id)))
+        if case .item(let key)? = sidebar, !findings.contains(where: { $0.item.key == key }) { sidebar = .all }
     }
 
     func scan() {
@@ -148,7 +95,7 @@ final class AppModel: ObservableObject {
                 let r = try await Scanner.run { msg in Task { @MainActor in self.status = msg } }
                 await MainActor.run {
                     self.result = r
-                    self.checked.formIntersection(Set(self.fixable.map(\.id)))
+                    self.pruneToResult()
                     self.status = ""
                     self.isScanning = false
                 }
@@ -163,24 +110,29 @@ final class AppModel: ObservableObject {
     }
 
     var findings: [Finding] { result?.findings ?? [] }
-    /// Findings with an update to install; only these can be ticked.
+    /// Findings with an update to install.
     var fixable: [Finding] { findings.filter { $0.fix != nil } }
-    /// The findings the list can show: all of them, or only fixable ones when the setting is off.
+    /// The findings the app shows: all of them, or only fixable ones when the setting is off.
     var shown: [Finding] { showUnfixed ? findings : fixable }
     /// CVEs with no fix that the setting hides.
-    var hiddenUnfixedCount: Int { showUnfixed ? 0 : Set(findings.filter { $0.fix == nil }.map(\.cve.id)).count }
+    var hiddenUnfixedCount: Int {
+        showUnfixed ? 0 : Set(findings.map(\.cve.id)).subtracting(fixable.map(\.cve.id)).count
+    }
     /// macOS updates from the last scan, shown above the list whatever the CVEs.
     var macOSUpdates: [MacOSUpdate] { result?.macOSUpdates ?? [] }
 
-    var days: [DaySummary] {
-        let cal = Calendar.current
-        var byDay: [Date: [String: Severity]] = [:]
-        for f in filtered { byDay[cal.startOfDay(for: f.cve.published), default: [:]][f.cve.id] = f.cve.severity }
-        return byDay.map { day, cves in
-            DaySummary(day: day, counts: Dictionary(grouping: cves.values, by: { $0 }).mapValues(\.count))
-        }
-        .sorted { $0.day > $1.day }
-    }
+    // MARK: Sidebar
+
+    /// Every shown CVE, one entry each.
+    var entries: [CVEEntry] { CVEEntry.make(shown) }
+    /// The sidebar's Homebrew and Applications sections.
+    var packages: [PackageSummary] { PackageSummary.make(shown) }
+
+    func count(_ item: SidebarItem) -> Int { entries.filter(item.includes).count }
+
+    func package(_ key: String) -> PackageSummary? { packages.first { $0.id == key } }
+
+    // MARK: List
 
     var filtersActive: Bool { !severityFilter.isEmpty || fixFilter != nil || hideMajorUpgrades }
 
@@ -193,68 +145,70 @@ final class AppModel: ObservableObject {
     /// Severity levels present in the results, highest first.
     var severitiesFound: [Severity] { Set(shown.map(\.cve.severity)).sorted(by: >) }
 
-    /// Findings that pass the severity, fix and major-upgrade filters (all dates).
-    var filtered: [Finding] {
-        shown.filter { f in
-            (severityFilter.isEmpty || severityFilter.contains(f.cve.severity))
-                && (fixFilter == nil || FixKind(f.fix) == fixFilter)
-                && !(hideMajorUpgrades && f.isMajorUpgrade)
-        }
-    }
-
-    var visible: [Finding] {
-        // Sorted here too, so results saved by older versions get the same order.
-        var list = filtered.sorted(by: Finding.listOrder)
-        if case .day(let d)? = filter {
-            list = list.filter { Calendar.current.isDate($0.cve.published, inSameDayAs: d) }
-        }
-        let q = search.trimmingCharacters(in: .whitespaces)
-        if !q.isEmpty {
-            list = list.filter {
-                $0.cve.id.localizedCaseInsensitiveContains(q) || $0.item.name.localizedCaseInsensitiveContains(q)
-                    || $0.cve.summary.localizedCaseInsensitiveContains(q)
-            }
-        }
-        return list
-    }
-
-    /// The visible findings under their separators, for the chosen order.
-    var groups: [FindingGroup] { FindingGroup.make(visible, by: order) }
-
-    /// Expands or collapses every CVE in one group.
-    func setExpanded(_ group: FindingGroup, _ on: Bool) {
-        let ids = group.findings.map(\.id)
-        withAnimation(.easeInOut(duration: 0.22)) {
-            if on { expanded.formUnion(ids) } else { expanded.subtract(ids) }
-        }
-    }
-
-    var checkedFindings: [Finding] { findings.filter { checked.contains($0.id) } }
-
-    /// Ticked findings the current filters or date hide.
-    var hiddenCheckedCount: Int { checked.subtracting(visible.map(\.id)).count }
-
     func toggleSeverityFilter(_ s: Severity) {
         if severityFilter.contains(s) { severityFilter.remove(s) } else { severityFilter.insert(s) }
     }
 
-    func toggle(_ f: Finding) {
-        guard f.fix != nil else { return }
-        if checked.contains(f.id) { checked.remove(f.id) } else { checked.insert(f.id) }
+    /// The CVEs in the list: the sidebar's view, through the filters and search, in the chosen order.
+    var visibleEntries: [CVEEntry] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        let list = entries.filter { e in
+            (sidebar ?? .all).includes(e)
+                && (severityFilter.isEmpty || severityFilter.contains(e.cve.severity))
+                && (fixFilter == nil || e.findings.contains { FixKind($0.fix) == fixFilter })
+                && !(hideMajorUpgrades && e.isFixable && e.findings.allSatisfy { $0.fix == nil || $0.isMajorUpgrade })
+                && (q.isEmpty || e.cve.id.localizedCaseInsensitiveContains(q)
+                    || e.items.contains { $0.name.localizedCaseInsensitiveContains(q) }
+                    || e.cve.summary.localizedCaseInsensitiveContains(q))
+        }
+        return CVEEntry.sorted(list, by: order)
     }
 
-    func toggleExpanded(_ f: Finding) {
-        if expanded.contains(f.id) { expanded.remove(f.id) } else { expanded.insert(f.id) }
+    /// The selected CVEs, in list order, even if a filter has since hidden them.
+    var selectedEntries: [CVEEntry] {
+        CVEEntry.sorted(entries.filter { selection.contains($0.id) }, by: order)
     }
 
-    /// Closes every expanded finding, including ones the filters or date hide.
-    func collapseAll() {
-        withAnimation(.easeInOut(duration: 0.22)) { expanded.removeAll() }
+    // MARK: Ticking updates
+
+    /// Findings whose update is ticked: what Update runs.
+    var tickedFindings: [Finding] { findings.filter { $0.fix.map { ticked.contains($0.key) } ?? false } }
+
+    func isTicked(_ entry: CVEEntry) -> Bool {
+        let keys = entry.fixes.map(\.key)
+        return !keys.isEmpty && keys.allSatisfy(ticked.contains)
     }
 
-    /// Ticks or unticks every finding currently shown that has a fix.
+    /// Ticks or unticks every update that fixes this CVE.
+    func setTicked(_ entry: CVEEntry, _ on: Bool) {
+        let keys = entry.fixes.map(\.key)
+        if on { ticked.formUnion(keys) } else { ticked.subtract(keys) }
+    }
+
+    func setTicked(_ fix: Fix, _ on: Bool) {
+        if on { ticked.insert(fix.key) } else { ticked.remove(fix.key) }
+    }
+
+    /// The updates that fix the CVEs in the list.
+    var visibleFixKeys: Set<String> { Set(visibleEntries.flatMap(\.fixes).map(\.key)) }
+
+    /// Ticks or unticks every update for the CVEs in the list.
     func setAllVisible(_ on: Bool) {
-        let ids = visible.filter { $0.fix != nil }.map(\.id)
-        if on { checked.formUnion(ids) } else { checked.subtract(ids) }
+        if on { ticked.formUnion(visibleFixKeys) } else { ticked.subtract(visibleFixKeys) }
     }
+
+    /// Opens the update sheet for the ticked updates.
+    func updateTicked() {
+        let f = tickedFindings
+        if !f.isEmpty { patchRequest = PatchRequest(findings: f) }
+    }
+
+    /// Opens the update sheet for these findings' updates (a package's own Update button).
+    func update(_ findings: [Finding]) {
+        let f = findings.filter { $0.fix != nil }
+        if !f.isEmpty { patchRequest = PatchRequest(findings: f) }
+    }
+
+    /// Ticked updates for CVEs the list doesn't show.
+    var hiddenTickedCount: Int { ticked.subtracting(visibleFixKeys).count }
 }

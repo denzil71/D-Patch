@@ -51,7 +51,7 @@ struct DPatchApp: App {
         Window("D-Patch", id: "main") {
             ContentView()
                 .environmentObject(model)
-                .frame(minWidth: 900, minHeight: 560)
+                .frame(minWidth: 1100, minHeight: 600)
         }
         .commands {
             CommandGroup(after: .appInfo) {
@@ -63,9 +63,11 @@ struct DPatchApp: App {
                     .disabled(model.isScanning)
             }
             CommandGroup(after: .toolbar) {
-                Button("Collapse All CVEs") { model.collapseAll() }
-                    .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
-                    .disabled(model.expanded.isEmpty)
+                Button("Needs Attention") { model.sidebar = .attention }.keyboardShortcut("1")
+                Button("All CVEs") { model.sidebar = .all }.keyboardShortcut("2")
+                Button("Fixable Now") { model.sidebar = .fixable }.keyboardShortcut("3")
+                Button("Exploited") { model.sidebar = .exploited }.keyboardShortcut("4")
+                Divider()
             }
         }
 
