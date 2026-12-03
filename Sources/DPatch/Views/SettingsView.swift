@@ -11,12 +11,14 @@ struct SettingsView: View {
     }
 }
 
-/// Automatic scan, severity levels and update checks.
+/// Automatic scan, fixes, severity levels and D-Patch's own updates.
 private struct GeneralSettings: View {
     @AppStorage("autoscanEnabled") private var autoscanEnabled = false
     @AppStorage("autoscanHour") private var hour = 9
     @AppStorage("autoscanMinute") private var minute = 0
-    @AppStorage("notifyAfterAutoscan") private var notify = true
+    @AppStorage("notifyAfterAutoscan") private var notifyNew = true
+    @AppStorage("notifyFixAvailable") private var notifyFix = true
+    @AppStorage("rescanAfterUpdate") private var rescan = true
     @AppStorage("severities") private var severitiesRaw = "CRITICAL,HIGH"
     @AppStorage("showUnfixed") private var showUnfixed = true
     @AppStorage("checkForUpdates") private var checkForUpdates = true
@@ -50,23 +52,38 @@ private struct GeneralSettings: View {
 
     var body: some View {
         Form {
-            Section("Automatic scan") {
+            Section {
                 Toggle("Scan automatically every day", isOn: $autoscanEnabled)
                 DatePicker("Scan at", selection: time, displayedComponents: .hourAndMinute)
                     .disabled(!autoscanEnabled)
-                Toggle("Show a notification when the scan finishes", isOn: $notify)
+                Toggle("Notify me when a scan finds something new", isOn: $notifyNew)
                     .disabled(!autoscanEnabled)
-                Text(
-                    "Runs in the background even when D-Patch is closed. If the Mac is asleep at that time, the scan runs when it wakes."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
                 if let e = scheduleError {
                     Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.caption)
                 }
+            } header: {
+                Text("Automatic scan")
+            } footer: {
+                Footnote(
+                    "Runs in the background even when D-Patch is closed. If the Mac is asleep then, the scan runs when it wakes."
+                )
             }
 
-            Section("Severity") {
+            Section("Fixes") {
+                Toggle(isOn: $notifyFix) {
+                    Labelled(
+                        "Notify me when a fix becomes available",
+                        help: "For CVEs that have no fix yet. Checked on every automatic scan.")
+                }
+                .disabled(!autoscanEnabled)
+                Toggle(isOn: $rescan) {
+                    Labelled(
+                        "Scan again after updates finish",
+                        help: "Confirms the update removed the CVEs it was meant to fix.")
+                }
+            }
+
+            Section {
                 ForEach(Severity.scored.reversed(), id: \.self) { level in
                     Toggle(isOn: severityBinding(level)) {
                         HStack(spacing: 6) {
@@ -77,42 +94,42 @@ private struct GeneralSettings: View {
                     // At least one level has to stay on.
                     .disabled(selectedSeverities == [level])
                 }
-                Text(
-                    "Scans list CVEs at the ticked levels, and always CVEs that no one has scored yet. Every level is downloaded either way, so changing them applies from the next scan without downloading again."
+                Toggle(isOn: $showUnfixed) {
+                    Labelled(
+                        "Show CVEs with no fix yet",
+                        help:
+                            "When off, they're left out of the list and notifications, and the list header says how many are hidden."
+                    )
+                }
+            } header: {
+                Text("Severity")
+            } footer: {
+                Footnote(
+                    "Lists CVEs at the levels switched on, plus any no one has scored yet. Every level is downloaded either way, so changes apply from the next scan without downloading again."
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
 
-            Section("List") {
-                Toggle("Show CVEs with no fix yet", isOn: $showUnfixed)
-                Text(
-                    "CVEs that affect this Mac but that no available update fixes yet. When this is off, they're left out of the list and the scan notification, and the list header says how many are hidden."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-
-            Section("Updates") {
-                Toggle("Check for updates automatically", isOn: $checkForUpdates)
+            Section {
+                Toggle("Check for D-Patch updates automatically", isOn: $checkForUpdates)
                 HStack {
                     Text(updates.status ?? "You have D-Patch \(UpdateChecker.currentVersion ?? "(development build)").")
-                        .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
                     if updates.isChecking { ProgressView().controlSize(.small) }
                     Button("Check Now") { Task { await updates.check(userInitiated: true) } }
                         .disabled(updates.isChecking)
                 }
-                Text(
-                    "Once a day, D-Patch asks GitHub for the latest release and, if it's newer, shows a notice with a link to it. Nothing is downloaded or installed for you. You can also choose D-Patch › Check for Updates… at any time."
+            } header: {
+                Text("D-Patch updates")
+            } footer: {
+                Footnote(
+                    "Once a day, D-Patch asks GitHub for the latest release and, if it's newer, shows a notice with a link to it. Nothing is downloaded or installed for you."
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480)
+        .toggleStyle(.switch)
+        .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .onChange(of: autoscanEnabled) { applySchedule() }
         .onChange(of: hour) { applySchedule() }
@@ -149,63 +166,121 @@ private struct DatabaseSettings: View {
         }
     }
 
+    /// 30 days, 90 days or a year, plus any other period set before these were the choices.
+    private var periods: [Int] { Array(Set([30, 90, 365, lookbackDays])).sorted() }
+
     var body: some View {
         Form {
-            Section("NIST National Vulnerability Database (NVD)") {
-                Text(
-                    "Always used: the NVD supplies the CVEs and the affected versions that D-Patch matches against this Mac."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                Picker("Check CVEs published in the last", selection: $lookbackDays) {
-                    ForEach([30, 60, 90, 120, 180, 365], id: \.self) { Text("\($0) days").tag($0) }
+            Section {
+                LabeledContent(CVESource.nvd.fullName + " (NVD)") {
+                    Text("Always on").foregroundStyle(.secondary)
                 }
-                SecureField("NVD API key (optional)", text: $apiKey)
-                Text(
-                    "Without a key the NVD limits downloads to 5 requests per 30 seconds, so the first scan takes a few minutes. [Request a free key](https://nvd.nist.gov/developers/request-an-api-key)"
+                Picker("Check CVEs published in the last", selection: $lookbackDays) {
+                    ForEach(periods, id: \.self) { Text($0 == 365 ? "1 year" : "\($0) days").tag($0) }
+                }
+                .pickerStyle(.segmented)
+                LabeledContent("API key") {
+                    HStack(spacing: 8) {
+                        SecureField("Optional", text: $apiKey).frame(maxWidth: 220)
+                        if !apiKey.isEmpty {
+                            Label("Key added", systemImage: "checkmark.circle.fill")
+                                .labelStyle(.titleAndIcon)
+                                .foregroundStyle(.green)
+                                .font(.callout)
+                        }
+                    }
+                }
+            } footer: {
+                Footnote(
+                    "The NVD supplies the CVEs and the affected versions that D-Patch matches against this Mac. The key is optional: without one the NVD allows 5 requests per 30 seconds, so the first scan takes a few minutes. [Request a free key](https://nvd.nist.gov/developers/request-an-api-key)"
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
 
             Section {
-                Toggle(isOn: binding(.kev)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(CVESource.kev.fullName)
-                        Text(
-                            "Marks CVEs that are being exploited in the wild. D-Patch downloads CISA's public list, so nothing about this Mac is sent."
-                        )
-                        .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Toggle(isOn: binding(.osv)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(CVESource.osv.fullName)
-                        Text(
-                            "Google's open-source vulnerability database, which also links each CVE to its GitHub Advisory. Looks up each CVE found on this Mac."
-                        )
-                        .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Toggle(isOn: binding(.euvd)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(CVESource.euvd.fullName)
-                        Text("The EU's vulnerability database. Looks up each CVE found on this Mac.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
+                SourceToggle(
+                    source: .kev, sends: false, isOn: binding(.kev),
+                    help:
+                        "Marks CVEs that are being exploited in the wild and puts them in Needs attention. D-Patch downloads CISA's public list."
+                )
+                SourceToggle(
+                    source: .osv, sends: true, isOn: binding(.osv),
+                    help:
+                        "Google's open-source vulnerability database, which also links each CVE to its GitHub Advisory."
+                )
+                SourceToggle(
+                    source: .euvd, sends: true, isOn: binding(.euvd), help: "The EU's vulnerability database.")
             } header: {
                 Text("Also check")
             } footer: {
-                Text(
-                    "Each CVE in the list shows the databases it appears in. OSV.dev and EUVD are sent the IDs of the CVEs found on this Mac (nothing else); their answers are kept for a day. Changes apply from the next scan."
+                Footnote(
+                    "Each CVE in the list shows the databases it appears in. Sources marked “Sends CVE IDs” receive only the IDs of the CVEs found on this Mac; their answers are kept for a day. Changes apply from the next scan."
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480)
+        .toggleStyle(.switch)
+        .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// An optional database: its name, whether it's sent anything, and what it adds.
+private struct SourceToggle: View {
+    var source: CVESource
+    /// Sends the found CVE IDs (rather than downloading a public list).
+    var sends: Bool
+    var isOn: Binding<Bool>
+    var help: String
+
+    var body: some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(source.fullName)
+                    Text(sends ? "Sends CVE IDs" : "Downloads only")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(sends ? Color.orange : Color.accentColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background((sends ? Color.orange : Color.accentColor).opacity(0.14), in: Capsule())
+                        .help(
+                            sends
+                                ? "Receives the IDs of the CVEs found on this Mac, nothing else"
+                                : "Downloads a public list; nothing about this Mac is sent")
+                }
+                Text(help).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// A switch's label with a line of help under it.
+private struct Labelled: View {
+    var title: String
+    var help: String
+
+    init(_ title: String, help: String) {
+        self.title = title
+        self.help = help
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(help).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct Footnote: View {
+    var text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(LocalizedStringKey(text))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

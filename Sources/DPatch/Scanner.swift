@@ -83,18 +83,17 @@ enum Scanner {
         let done = DispatchSemaphore(value: 0)
         Task.detached {
             do {
+                let previous = Storage.load(ScanResult.self, from: Storage.resultsURL)
                 let r = try await run { print($0) }
                 print(
                     "Scan complete: \(summary(r)), across \(r.itemsChecked) items, \(r.cvesChecked) CVEs checked.")
                 for warning in r.warnings { print("warning: \(warning)") }
-                if Prefs.notifyAfterAutoscan, CommandLine.arguments.contains("--notify") {
-                    let fixable = r.findings.contains { $0.fix != nil }
-                    if r.findings.isEmpty {
-                        notify("No CVEs affect this Mac.")
-                    } else if !fixable, !Prefs.showUnfixed {
-                        notify("No fixable CVEs found.")
-                    } else {
-                        notify("\(summary(r, includeUnfixed: Prefs.showUnfixed)). Open D-Patch to review.")
+                if CommandLine.arguments.contains("--notify") {
+                    let changes = ScanChanges(previous: previous, current: r, includeUnfixed: Prefs.showUnfixed)
+                    for message in changes.messages(
+                        newFindings: Prefs.notifyAfterAutoscan, fixesAvailable: Prefs.notifyFixAvailable)
+                    {
+                        notify(message)
                     }
                 }
             } catch {
@@ -107,8 +106,54 @@ enum Scanner {
         return status
     }
 
-    private static func notify(_ message: String) {
+    static func notify(_ message: String) {
         let script = "display notification \"\(message)\" with title \"D-Patch\""
         _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/osascript"), arguments: ["-e", script]).waitUntilExit()
+    }
+}
+
+/// What a scan found that the one before it didn't: CVEs new to this Mac, and CVEs that had no fix
+/// and now have one. The scheduled scan notifies about these, not about everything it finds.
+struct ScanChanges {
+    /// CVEs this scan lists that the previous one didn't (every CVE, on a first scan).
+    var newCVEs: Set<String>
+    /// Of those, the ones an update fixes.
+    var newFixable: Set<String>
+    /// CVEs the previous scan listed with no fix that now have one.
+    var newlyFixable: Set<String>
+
+    /// `includeUnfixed`: Show CVEs with no fix yet; when off, new CVEs without a fix aren't counted.
+    init(previous: ScanResult?, current: ScanResult, includeUnfixed: Bool = true) {
+        func fixable(_ r: ScanResult) -> Set<String> { Set(r.findings.filter { $0.fix != nil }.map(\.cve.id)) }
+        let before = Set(previous?.findings.map(\.cve.id) ?? [])
+        let nowFixable = fixable(current)
+        var new = Set(current.findings.map(\.cve.id)).subtracting(before)
+        if !includeUnfixed { new.formIntersection(nowFixable) }
+        newCVEs = new
+        newFixable = new.intersection(nowFixable)
+        newlyFixable = previous.map { before.subtracting(fixable($0)).intersection(nowFixable) } ?? []
+    }
+
+    /// The notifications to post, given the two settings.
+    func messages(newFindings: Bool, fixesAvailable: Bool) -> [String] {
+        var out: [String] = []
+        if newFindings, !newCVEs.isEmpty {
+            let n = newCVEs.count
+            var s = n == 1 ? "1 new CVE affects this Mac" : "\(n) new CVEs affect this Mac"
+            if !newFixable.isEmpty {
+                s +=
+                    newFixable.count == n
+                    ? (n == 1 ? ", and it's fixable" : ", all fixable") : ", \(newFixable.count) fixable"
+            }
+            out.append(s + ". Open D-Patch to review.")
+        }
+        if fixesAvailable, !newlyFixable.isEmpty {
+            let n = newlyFixable.count
+            out.append(
+                n == 1
+                    ? "A fix is now available for \(newlyFixable.first!). Open D-Patch to update."
+                    : "Fixes are now available for \(n) CVEs that had none. Open D-Patch to update.")
+        }
+        return out
     }
 }
