@@ -13,6 +13,8 @@ struct ContentView: View {
         } detail: {
             if model.sidebar == .overview {
                 OverviewView()
+            } else if model.sidebar == .audit {
+                AuditView()
             } else {
                 HSplitView {
                     CVEListPane().frame(minWidth: 360, idealWidth: 460, maxWidth: 640)
@@ -69,6 +71,7 @@ struct ContentView: View {
     private var title: String {
         switch model.sidebar ?? .all {
         case .overview: "Overview"
+        case .audit: "Security Audit"
         case .attention: "Needs Attention"
         case .all: "All CVEs"
         case .fixable: "Fixable Now"
@@ -84,12 +87,17 @@ struct ContentView: View {
         if view == .overview {
             return "Last scan \(result.scannedAt.formatted(date: .abbreviated, time: .shortened))"
         }
+        if view == .audit {
+            guard let audit = model.audit else { return "Not run yet" }
+            return "\(audit.ranAt.formatted(date: .abbreviated, time: .shortened)) · \(audit.summary)"
+        }
         let inView = model.entries.filter(view.includes)
         let n = inView.count
         let fixable = inView.filter(\.isFixable).count
         let cves = "\(n) CVE\(n == 1 ? "" : "s")"
         switch view {
         case .overview, .all: return "\(cves) · \(fixable) fixable now · \(n - fixable) waiting for a fix"
+        case .audit: return ""
         case .fixable:
             let updates = Set(inView.flatMap(\.fixes).map(\.key)).count
             return "\(cves) · \(updates) update\(updates == 1 ? "" : "s") available"

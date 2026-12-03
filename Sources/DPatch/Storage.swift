@@ -28,6 +28,8 @@ enum Storage {
 
     static var cacheURL: URL { base.appendingPathComponent("nvd-cache.json") }
     static var resultsURL: URL { base.appendingPathComponent("results.json") }
+    /// The last security audit.
+    static var auditURL: URL { base.appendingPathComponent("audit.json") }
     static var logURL: URL { base.appendingPathComponent("autoscan.log") }
 
     static func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {

@@ -12,6 +12,8 @@ enum SidebarItem: Hashable {
     case exploited
     /// One installed item, by `InventoryItem.key`.
     case item(String)
+    /// This Mac › Security audit.
+    case audit
 }
 
 /// How the CVE list is sorted (the Sort and Filter menu).
@@ -125,6 +127,7 @@ extension SidebarItem {
         case .fixable: entry.isFixable
         case .exploited: entry.isExploited
         case .item(let key): entry.items.contains { $0.key == key }
+        case .audit: false
         }
     }
 }

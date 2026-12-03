@@ -18,6 +18,7 @@ struct OverviewView: View {
                     ReadyToUpdate()
                     BySeverity()
                 }
+                ThisMac()
                 Scanning()
             }
             .padding(.horizontal, 32)
@@ -260,6 +261,76 @@ private struct BySeverity: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
                 }
+            }
+        }
+    }
+}
+
+/// The security audit: an invitation before the first one, then its top recommendations.
+private struct ThisMac: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        if let audit = model.audit, !model.isAuditing {
+            let top = audit.results.filter(\.status.isRecommendation).sorted { $0.status < $1.status }
+            OverviewSection(
+                title: "This Mac",
+                trailingNote: "Audited \(audit.ranAt.formatted(date: .abbreviated, time: .shortened))"
+            ) {
+                ForEach(Array(top.prefix(3).enumerated()), id: \.element.id) { index, r in
+                    if index > 0 { Divider() }
+                    Button {
+                        model.sidebar = .audit
+                        model.auditSelection = r.id
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(
+                                systemName: r.status == .recommended
+                                    ? "exclamationmark.circle.fill" : "info.circle.fill"
+                            )
+                            .foregroundStyle(r.status == .recommended ? Color.orange : Color.accentColor)
+                            Text(r.title).fontWeight(.medium).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                        }
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                if !top.isEmpty { Divider() }
+                HStack(spacing: 12) {
+                    Text(top.isEmpty ? "Nothing to change. \(audit.summary)." : audit.summary)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Button("Show Audit") { model.sidebar = .audit }
+                }
+                .padding(.vertical, 10)
+            }
+        } else {
+            OverviewSection(title: "This Mac") {
+                HStack(spacing: 14) {
+                    Image(systemName: "checkmark.shield")
+                        .font(.title2)
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 36, height: 36)
+                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Check how this Mac is set up").fontWeight(.semibold)
+                        Text(
+                            "FileVault, the firewall, Gatekeeper, the screen lock, sharing and more. Read-only, a few seconds."
+                        )
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    Button(model.isAuditing ? "Auditing…" : "Audit This Mac…") { model.runAudit() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.isAuditing)
+                }
+                .padding(.vertical, 12)
             }
         }
     }
