@@ -83,6 +83,11 @@ enum Prefs {
         get { d.object(forKey: "showUnfixed") as? Bool ?? true }
         set { d.set(newValue, forKey: "showUnfixed") }
     }
+    /// The list's order: by severity or by package.
+    static var listOrder: ListOrder {
+        get { d.string(forKey: "listOrder").flatMap(ListOrder.init(rawValue:)) ?? .severity }
+        set { d.set(newValue.rawValue, forKey: "listOrder") }
+    }
     static var notifyAfterAutoscan: Bool {
         get { d.object(forKey: "notifyAfterAutoscan") as? Bool ?? true }
         set { d.set(newValue, forKey: "notifyAfterAutoscan") }
