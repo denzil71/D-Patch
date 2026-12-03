@@ -1,10 +1,10 @@
 # Plan: "This Mac" — a security audit for D-Patch
 
-Status: planned, not started (December 2026).
+Status: planned, design in progress (December 2026).
 
 ## Goal
 
-D-Patch answers "does my software have known holes?". This extension also answers "is this Mac set up securely?", to the same standard as the A2 redesign (by [Robin](https://github.com/rk295)): specific, explained and actionable.
+D-Patch answers "does my software have known holes?". This extension adds a **security audit, run when the user asks for it**, that answers "is this Mac set up securely?" with a list of **recommendations, each with instructions for carrying it out**. It's held to the same standard as the A2 redesign (by [Robin](https://github.com/rk295)): specific, explained and actionable.
 
 ## Principles
 
@@ -12,14 +12,15 @@ D-Patch answers "does my software have known holes?". This extension also answer
 - **No admin rights or Full Disk Access needed.** A check that can't run without them shows **Couldn't check** and says why, rather than prompting.
 - **No single score.** Each check stands on its own.
 - **Show the evidence.** Every result says how D-Patch checked it (the command and what it returned), like the Databases line on a CVE.
-- **Quiet unless something changes.** Notify on a change ("Gatekeeper was turned off"), not on every scan.
+- **On demand.** The audit runs only when asked: from **D-Patch › Audit This Mac's Security…** (⇧⌘A), the sidebar, or the Overview card. It never runs at launch or with the daily scan.
 
 ## Where it lives
 
-- **Sidebar:** a new **This Mac** section with three views: **Security settings**, **Software health** and **Post-quantum**. Each shows a count of results that need attention.
-- **List:** the same layout as the CVE views. Each row shows a status (**Attention**, **OK**, **Info**, **Couldn't check**), the check's name and a one-line result, e.g. "Gatekeeper: assessments are off".
-- **Details:** why it matters, what to do, an **Open System Settings** button that goes to the exact pane, and "How D-Patch checked".
-- **Overview:** a **This Mac** card, e.g. "1 setting needs attention · SSH is post-quantum ready".
+- **Starting it:** **D-Patch › Audit This Mac's Security…** (⇧⌘A); **This Mac › Security audit** in the sidebar, which before the first run explains what's checked and what isn't touched, with **Run Audit**; and a **This Mac** card on the Overview with **Audit This Mac…**.
+- **Results:** a list of results grouped as **Recommended**, **Worth considering**, **For your information**, **Couldn't check** and **Passed**, each tagged Settings, Software or Post-quantum.
+- **Each recommendation:** what was found, why it matters, and **How to fix it**: numbered steps, an **Open System Settings** button that goes to the exact pane, and, where there is one, the Terminal command with **Copy** (saying when it asks for an administrator password). Then "How D-Patch checked" (the command and what it returned), a reference (e.g. the macOS Security Compliance Project rule), **Check Again** for just that item, and **Ignore This Recommendation**.
+- **Report:** **Run Again** and **Save Report…**, so the recommendations can be kept or shared.
+- **Overview:** after an audit, the card lists the top recommendations with **Show Audit**.
 
 ## Checks
 
@@ -65,12 +66,12 @@ Each version threshold is to be confirmed against official sources when building
 
 Each stage is released on its own, as with the redesign.
 
-1. **Framework and security settings.** The check model and runner (tested against recorded command output), the This Mac sidebar and list and details, Open System Settings links, and the Overview card. *Release 0.10.0.*
+1. **Framework and security settings.** The check model and runner (tested against recorded command output), the menu item, the This Mac sidebar page with its before-the-first-run state, recommendations with instructions, Open System Settings links, Check Again, and the Overview card. *Release 0.10.0.*
 2. **Software health:** end of life, deprecated formulae, unsigned or Intel-only apps, background items.
 3. **Post-quantum:** SSH, keys, OpenSSL, system TLS.
-4. **Change notifications and polish:** notify on a setting changing for the worse, demo data covering every check, README.
+4. **Report and polish:** Save Report…, Ignore This Recommendation (remembered), demo data covering every check, README.
 
-## Open questions
+## Decisions
 
-- **Design:** mock up the This Mac views in A2's style before building, either on Robin's canvas or on a separate one shared with him.
-- **Checks that need admin rights** (Remote Login is the main one): skip them, show **Couldn't check**, or allow an opt-in admin check later?
+- **Design** is on a separate design canvas, in A2's style: the results, the before-the-first-run and running states, and where the audit starts.
+- **Checks that need admin rights** (Remote Login is the main one) show **Couldn't check**, with instructions for checking it in System Settings. D-Patch never asks for the password.
