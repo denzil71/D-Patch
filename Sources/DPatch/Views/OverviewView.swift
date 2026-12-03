@@ -76,6 +76,9 @@ private struct Hero: View {
                 }
                 Button(model.isScanning ? "Scanning…" : "Scan Now") { model.scan() }
                     .disabled(model.isScanning)
+                Button(model.isAuditing ? "Auditing…" : "Audit This Mac…") { model.runAudit() }
+                    .disabled(model.isAuditing)
+                    .help("Check how this Mac is set up (⇧⌘A)")
             }
             .controlSize(.large)
             .padding(.top, 6)

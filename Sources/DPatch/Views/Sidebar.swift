@@ -63,6 +63,19 @@ struct LibrarySidebar: View {
                     }
                 }
                 .tag(SidebarItem.audit)
+                // An action, not a view: runs the audit from anywhere in the app.
+                Button {
+                    model.runAudit()
+                } label: {
+                    Label {
+                        Text(model.isAuditing ? "Auditing…" : "Audit This Mac…")
+                    } icon: {
+                        Image(systemName: "play.circle").foregroundStyle(Color.accentColor)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isAuditing)
+                .help("Check how this Mac is set up (⇧⌘A)")
             }
             if !brew.isEmpty {
                 Section("Homebrew") {
