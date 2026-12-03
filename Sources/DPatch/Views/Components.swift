@@ -212,7 +212,7 @@ extension Fix {
                 "Homebrew has \(to). This copy was installed outside Homebrew, so D-Patch installs Homebrew's copy over it, and Homebrew keeps it updated from then on. Quit the app first."
         case .appStore:
             return
-                "\(to) is in the Mac App Store. Include it in the next update and D-Patch updates it with `mas` (`brew install mas`); you must be signed in to the App Store."
+                "\(to) is in the Mac App Store. Include it in the next update and D-Patch opens its App Store page, where you finish the update."
         case .softwareUpdate:
             return
                 "Apple Software Update has \(to). Include it in the next update; it asks for your administrator password and may restart the Mac."

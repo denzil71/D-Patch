@@ -21,7 +21,7 @@ A macOS app that checks the software on this Mac against CVEs from the NVD (Nati
 - **Fixes** — for each CVE, D-Patch looks for an update that moves the item out of every affected range:
   - Homebrew formula or cask → `brew upgrade` (the latest versions come from Homebrew's online lists, so a stale local `brew update` doesn't hide a fix)
   - App installed outside Homebrew that has a cask → `brew install --cask --force`
-  - Mac App Store app → `mas upgrade`
+  - Mac App Store app → its App Store page opens, to finish the update there (an App Store update can't be scripted)
   - macOS, Safari and other Apple software → `softwareupdate --install`
 
   CVEs without such an update are still listed, marked **No fix yet**, with the fixed version where the vendor names one. They can't be ticked; scan again later. To leave them out of the list and the scan notification, turn off **Settings › General › Show CVEs with no fix yet** (on by default); the list header then says how many are hidden.

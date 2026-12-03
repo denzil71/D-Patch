@@ -88,6 +88,11 @@ enum Prefs {
         get { d.string(forKey: "listOrder").flatMap(ListOrder.init(rawValue:)) ?? .severity }
         set { d.set(newValue.rawValue, forKey: "listOrder") }
     }
+    /// Scan again when an update run finishes, to confirm the CVEs it fixed are gone.
+    static var rescanAfterUpdate: Bool {
+        get { d.object(forKey: "rescanAfterUpdate") as? Bool ?? true }
+        set { d.set(newValue, forKey: "rescanAfterUpdate") }
+    }
     static var notifyAfterAutoscan: Bool {
         get { d.object(forKey: "notifyAfterAutoscan") as? Bool ?? true }
         set { d.set(newValue, forKey: "notifyAfterAutoscan") }

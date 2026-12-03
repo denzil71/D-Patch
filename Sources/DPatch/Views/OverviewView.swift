@@ -153,6 +153,7 @@ private struct NeedsAttention: View {
 /// Each update that can be installed now, with a tick box, and Update for the ticked ones.
 private struct ReadyToUpdate: View {
     @EnvironmentObject var model: AppModel
+    @AppStorage("rescanAfterUpdate") private var rescan = true
 
     var body: some View {
         let updates = model.availableUpdates
@@ -188,7 +189,8 @@ private struct ReadyToUpdate: View {
                 Divider()
                 HStack(spacing: 12) {
                     Text(
-                        "Updates run in your terminal app, so you can follow them and answer password prompts. D-Patch scans again when they finish."
+                        "Updates run in your terminal app, so you can follow them and answer password prompts."
+                            + (rescan ? " D-Patch scans again when they finish." : "")
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
