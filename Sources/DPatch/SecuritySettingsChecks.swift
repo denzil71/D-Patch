@@ -24,7 +24,11 @@ enum SecuritySettingsChecks {
             pane: pane, checkedWith: command, returned: output?.text.isEmpty == false ? output!.text : "no answer")
     }
 
-    // MARK: Encryption and protection
+}
+
+// MARK: Encryption and protection
+
+extension SecuritySettingsChecks {
 
     static let fileVault = AuditCheck(id: "filevault", title: "FileVault") { runner in
         let cmd = "fdesetup status"
@@ -165,7 +169,11 @@ enum SecuritySettingsChecks {
         return unreadable("sip", "System Integrity Protection", cmd, out, pane: nil)
     }
 
-    // MARK: Updates
+}
+
+// MARK: Updates
+
+extension SecuritySettingsChecks {
 
     static let securityUpdates = AuditCheck(id: "updates", title: "Automatic security updates") { runner in
         let domain = "/Library/Preferences/com.apple.SoftwareUpdate"
@@ -229,7 +237,11 @@ enum SecuritySettingsChecks {
             commandNote: "Asks macOS to fetch security data files now.", checkedWith: cmd, returned: returned)
     }
 
-    // MARK: Signing in
+}
+
+// MARK: Signing in
+
+extension SecuritySettingsChecks {
 
     static let screenLock = AuditCheck(id: "screenlock", title: "Screen lock") { runner in
         let cmd = "sysadminctl -screenLock status"
@@ -348,7 +360,11 @@ enum SecuritySettingsChecks {
             reference: mscp("system_settings_admin_group_membership_defined"))
     }
 
-    // MARK: Sharing and the network
+}
+
+// MARK: Sharing and the network
+
+extension SecuritySettingsChecks {
 
     /// Whether something on this Mac accepts connections on `port`: a local connection test, which
     /// needs no password (the settings themselves can't be read without one).

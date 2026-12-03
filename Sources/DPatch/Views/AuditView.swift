@@ -67,7 +67,10 @@ private struct AuditStart: View {
 
                 Card(title: "What it checks") {
                     Text(
-                        "FileVault, the firewall and its stealth mode, Gatekeeper, System Integrity Protection, automatic security updates and XProtect, the screen lock, automatic login and the guest account, Remote Login, Screen Sharing and File Sharing, administrator accounts, and apps that accept network connections."
+                        "FileVault, the firewall and its stealth mode, Gatekeeper, System Integrity Protection, "
+                            + "automatic security updates and XProtect, the screen lock, automatic login and the guest "
+                            + "account, Remote Login, Screen Sharing and File Sharing, administrator accounts, and apps "
+                            + "that accept network connections."
                     )
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 10)
