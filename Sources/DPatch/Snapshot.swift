@@ -17,6 +17,7 @@
             if let i = args.firstIndex(of: "--view"), let v = args[safe: i + 1] {
                 let views: [String: SidebarItem] = [
                     "attention": .attention, "all": .all, "fixable": .fixable, "exploited": .exploited,
+                    "overview": .overview, "audit": .audit,
                 ]
                 if v.hasPrefix("item:") {
                     let name = String(v.dropFirst(5))
@@ -38,6 +39,7 @@
                 model.order = ListOrder.allCases.first { $0.rawValue.lowercased() == v.lowercased() } ?? .severity
             }
             model.selection = Set(model.visibleEntries.prefix(selectCount).map(\.id))
+            model.auditSelection = model.audit?.results.sorted { $0.status < $1.status }.first?.id
             if args.contains("--tick-all") { model.setAllVisible(true) }
 
             if args.contains("--patch-button") {

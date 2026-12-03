@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 
@@ -40,6 +41,15 @@ final class AppModel: ObservableObject {
     @Published var search = ""
     /// The update sheet, when it's open.
     @Published var patchRequest: PatchRequest?
+    /// The last security audit, run only when asked.
+    @Published var audit: AuditReport? = Storage.load(AuditReport.self, from: Storage.auditURL)
+    @Published var isAuditing = false
+    /// While auditing: checks done, out of how many, and the one running.
+    @Published var auditProgress = (done: 0, total: 0, current: "")
+    /// The audit result shown in the details pane.
+    @Published var auditSelection: String?
+    /// Results being checked again.
+    @Published var rechecking: Set<String> = []
     /// List filters; an empty severity set shows every level.
     @Published var severityFilter: Set<Severity> = []
     @Published var fixFilter: FixKind?
@@ -211,6 +221,51 @@ final class AppModel: ObservableObject {
     /// Ticks or unticks every update for the CVEs in the list.
     func setAllVisible(_ on: Bool) {
         if on { ticked.formUnion(visibleFixKeys) } else { ticked.subtract(visibleFixKeys) }
+    }
+
+    // MARK: Security audit
+
+    /// Runs the audit (never on its own: only when asked) and shows its results.
+    func runAudit() {
+        sidebar = .audit
+        guard !isAuditing else { return }
+        isAuditing = true
+        auditProgress = (0, Auditor.checks.count, "")
+        Task.detached {
+            let report = await Auditor.run { done, total, current in
+                Task { @MainActor in self.auditProgress = (done, total, current) }
+            }
+            try? Storage.save(report, to: Storage.auditURL)
+            await MainActor.run {
+                self.audit = report
+                self.isAuditing = false
+                let first = report.results.sorted { $0.status < $1.status }.first
+                self.auditSelection = first?.id
+            }
+        }
+    }
+
+    /// Runs one check again, after the user has made the change it recommended.
+    func recheck(_ id: String) {
+        guard !rechecking.contains(id) else { return }
+        rechecking.insert(id)
+        Task.detached {
+            let fresh = await Auditor.recheck(id)
+            await MainActor.run {
+                self.rechecking.remove(id)
+                guard let fresh, var report = self.audit,
+                    let i = report.results.firstIndex(where: { $0.id == id })
+                else { return }
+                report.results[i] = fresh
+                self.audit = report
+                try? Storage.save(report, to: Storage.auditURL)
+            }
+        }
+    }
+
+    /// Opens a System Settings pane.
+    func open(_ pane: SettingsPane) {
+        if let url = URL(string: pane.url) { NSWorkspace.shared.open(url) }
     }
 
     /// Opens the update sheet for the ticked updates.

@@ -35,6 +35,48 @@ struct LibrarySidebar: View {
                 ViewRow(title: "Exploited", systemImage: "flame", tint: .orange, count: model.count(.exploited))
                     .tag(SidebarItem.exploited)
             }
+            Section("This Mac") {
+                HStack {
+                    Label {
+                        Text("Security audit")
+                    } icon: {
+                        Image(systemName: "checkmark.shield").foregroundStyle(Color.accentColor)
+                    }
+                    Spacer()
+                    if model.isAuditing {
+                        ProgressView().controlSize(.mini)
+                    } else if let audit = model.audit {
+                        let n = audit.recommendationCount
+                        if n > 0 {
+                            Text("\(n)")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(Color.orange, in: Capsule())
+                                .help("\(n) recommendation\(n == 1 ? "" : "s") from the last audit")
+                        } else {
+                            Image(systemName: "checkmark").foregroundStyle(.secondary).help("Nothing to change")
+                        }
+                    } else {
+                        Text("Not run").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                .tag(SidebarItem.audit)
+                // An action, not a view: runs the audit from anywhere in the app.
+                Button {
+                    model.runAudit()
+                } label: {
+                    Label {
+                        Text(model.isAuditing ? "Auditing…" : "Audit This Mac…")
+                    } icon: {
+                        Image(systemName: "play.circle").foregroundStyle(Color.accentColor)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isAuditing)
+                .help("Check how this Mac is set up (⇧⌘A)")
+            }
             if !brew.isEmpty {
                 Section("Homebrew") {
                     ForEach(brew) { PackageRow(package: $0).tag(SidebarItem.item($0.id)) }

@@ -7,6 +7,9 @@ enum Main {
         if CommandLine.arguments.contains("--scan") {
             exit(Scanner.runHeadless())
         }
+        if CommandLine.arguments.contains("--audit") {
+            exit(Auditor.runHeadless())
+        }
         #if DEBUG
             if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
                 MainActor.assumeIsolated { Snapshot.render(to: CommandLine.arguments[i + 1]) }
@@ -54,6 +57,11 @@ struct DPatchApp: App {
                 .frame(minWidth: 1100, minHeight: 600)
         }
         .commands {
+            CommandGroup(after: .appSettings) {
+                Button("Audit This Mac's Security…") { model.runAudit() }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+                    .disabled(model.isAuditing)
+            }
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { Task { await UpdateChecker.shared.check(userInitiated: true) } }
             }
