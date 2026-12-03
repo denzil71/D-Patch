@@ -56,6 +56,8 @@ struct CVEListPane: View {
                                 )
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .padding(.top, 4)
                             }
                         }
@@ -294,35 +296,40 @@ private struct PackageHeader: View {
         let item = package.item
         let found = model.shown.filter { $0.item.key == item.key }
         let fixes = found.compactMap(\.fix)
+        // The update button or No fix tag goes under the summary, not beside it, so the header fits
+        // the list column however narrow it gets when a CVE is selected.
         HStack(alignment: .top, spacing: 14) {
             PackageIcon(item: item).frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(item.name).font(.title2.weight(.bold)).lineLimit(1)
-                    Text(item.version).font(.callout.monospaced()).foregroundStyle(.secondary)
+                    Text(item.name).font(.title2.weight(.bold)).lineLimit(1).truncationMode(.tail)
+                        .layoutPriority(1)
+                    Text(item.version).font(.callout.monospaced()).foregroundStyle(.secondary).lineLimit(1)
                     Text(item.sourceName)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
                         .background(Color.secondary.opacity(0.14), in: Capsule())
+                        .fixedSize()
                 }
                 Text(summary(found))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 5) {
-                if let fix = fixes.first {
-                    Button("Update \(item.name)…") { model.update(found) }
-                        .buttonStyle(.borderedProminent)
-                        .help(fix.summary)
-                    FixCapsule(fix: fix)
-                } else {
-                    NoFixCapsule(text: noUpdateText(item))
+                HStack(spacing: 8) {
+                    if let fix = fixes.first {
+                        Button("Update \(item.name)…") { model.update(found) }
+                            .buttonStyle(.borderedProminent)
+                            .help(fix.summary)
+                        FixCapsule(fix: fix)
+                    } else {
+                        NoFixCapsule(text: noUpdateText(item))
+                    }
                 }
+                .padding(.top, 2)
             }
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
@@ -346,7 +353,10 @@ private struct PackageHeader: View {
         switch item.kind {
         case .formula, .cask: "No newer version in Homebrew yet"
         case .macos: "No fixing update from Apple yet"
-        case .app: item.isAppStore ? "No fixed version in the App Store yet" : "No fixed version available yet"
+        case .app:
+            item.caskToken != nil
+                ? "No newer version in Homebrew yet"
+                : item.isAppStore ? "No fixed version in the App Store yet" : "No fixed version available yet"
         }
     }
 }

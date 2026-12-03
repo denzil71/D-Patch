@@ -114,7 +114,11 @@ struct CVEDetail: View {
                     Text("References").font(.headline)
                     ForEach(Array(cve.references.enumerated()), id: \.offset) { _, ref in
                         if let url = URL(string: ref) {
-                            Link(ref, destination: url).lineLimit(1).truncationMode(.middle)
+                            // Text with a link rather than Link: a wrapped Link centres its lines.
+                            Text(Self.link(ref, to: url))
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .help(ref)
                         }
                     }
                 }
@@ -133,6 +137,13 @@ struct CVEDetail: View {
             Text(label).foregroundStyle(.secondary).gridColumnAlignment(.leading)
             value()
         }
+    }
+
+    /// Text that opens `url` when clicked, in the link colour.
+    static func link(_ text: String, to url: URL) -> AttributedString {
+        var a = AttributedString(text)
+        a.link = url
+        return a
     }
 
     static func nvdURL(_ id: String) -> URL? { URL(string: "https://nvd.nist.gov/vuln/detail/\(id)") }
