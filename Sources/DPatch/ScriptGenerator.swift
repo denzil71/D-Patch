@@ -27,7 +27,7 @@ enum ScriptGenerator {
         }
 
         let fixes = self.fixes(for: findings)
-        let needsBrew = fixes.contains { [.brewFormula, .brewCask, .brewCaskReplace, .appStore].contains($0.method) }
+        let needsBrew = fixes.contains { [.brewFormula, .brewCask, .brewCaskReplace].contains($0.method) }
 
         lines += [
             "",
@@ -76,16 +76,13 @@ enum ScriptGenerator {
                 case .brewCaskReplace:
                     lines.append("# Apps installed outside Homebrew: replace them with the current Homebrew cask")
                 case .appStore:
-                    lines += [
-                        "# Mac App Store apps (requires being signed in to the App Store)",
-                        "command -v mas >/dev/null 2>&1 || run \"$BREW\" install mas",
-                        "MAS=\"$(command -v mas || echo \"$(dirname \"$BREW\")/mas\")\"",
-                    ]
+                    lines.append(
+                        "# Mac App Store apps can't be updated by a script: open each one's page to finish there")
                 case .softwareUpdate:
                     lines.append("# Apple software updates (needs an administrator password)")
                 }
             }
-            lines.append("run " + command(for: fix, brew: "\"$BREW\"", mas: "\"$MAS\""))
+            lines.append("run " + command(for: fix, brew: "\"$BREW\""))
         }
 
         if let exe = rescan {
@@ -136,11 +133,8 @@ enum ScriptGenerator {
             findings.first { $0.fix?.method == fix.method && $0.fix?.target == fix.target }?.item.name ?? fix.target
         }
         var steps: [String] = []
-        if fixes.contains(where: { $0.method != .softwareUpdate }) {
-            steps.append("Find Homebrew and refresh its list of available versions (`brew update`).")
-        }
-        if fixes.contains(where: { $0.method == .appStore }) {
-            steps.append("Install the `mas` command-line tool with Homebrew, if it isn't already installed.")
+        if fixes.contains(where: { [.brewFormula, .brewCask, .brewCaskReplace].contains($0.method) }) {
+            steps.append("Refresh Homebrew's list of available versions (`brew update`).")
         }
         for fix in fixes {
             let to = FixResolver.plain(fix.toVersion)
@@ -154,7 +148,7 @@ enum ScriptGenerator {
                     "Replace **\(name(fix))**, which was installed outside Homebrew, with Homebrew's copy (\(to)). Homebrew keeps it updated from then on."
                 )
             case .appStore:
-                steps.append("Update **\(name(fix))** to \(to) from the Mac App Store.")
+                steps.append("Open **\(name(fix))** in the App Store so you can finish its update to \(to) there.")
             case .softwareUpdate:
                 let notes = fix.notesLink.map { " [Read Apple's notes](\($0.url.absoluteString))" } ?? ""
                 steps.append(
@@ -170,16 +164,19 @@ enum ScriptGenerator {
     }
 
     /// The shell command that applies one fix, as run by the script and shown in the app.
-    static func command(for fix: Fix, brew: String = "brew", mas: String = "mas") -> String {
+    static func command(for fix: Fix, brew: String = "brew") -> String {
         let t = shellQuote(fix.target)
         switch fix.method {
         case .brewFormula: return "\(brew) upgrade --formula \(t)"
         case .brewCask: return "\(brew) upgrade --cask --greedy \(t)"
         case .brewCaskReplace: return "\(brew) install --cask --force \(t)"
-        case .appStore: return "\(mas) upgrade \(t)"
+        case .appStore: return "open \(shellQuote(appStoreURL(fix.target)))"
         case .softwareUpdate: return "sudo /usr/sbin/softwareupdate --install \(t)"
         }
     }
+
+    /// The App Store page of an app, by its App Store ID.
+    static func appStoreURL(_ id: String) -> String { "macappstore://apps.apple.com/app/id\(id)" }
 
     static func shellQuote(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 

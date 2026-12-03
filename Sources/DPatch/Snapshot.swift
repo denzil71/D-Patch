@@ -2,8 +2,9 @@
     import AppKit
     import SwiftUI
 
-    /// Debug builds only: `DPatch --snapshot out.png [--expand N]` renders the main window offscreen
-    /// from the saved results, with the Nth finding (default 0) expanded, to check layout without a screen.
+    /// Debug builds only: `DPatch --snapshot out.png [--view V] [--select N] [--tick-all]` renders the main
+    /// window offscreen from the saved results, with the first N CVEs of view V selected, to check layout
+    /// without a screen.
     /// `--patch-sheet` renders the Patch sheet for every finding instead (`--show-script` opens its Script section);
     /// `--settings` renders the Settings pane; `--patch-button` the Patch Selected button at several counts. `--show-levels`, `--fix` and `--hide-major` set the list filters.
     enum Snapshot {
@@ -12,7 +13,19 @@
             _ = NSApplication.shared
             let model = AppModel()
             let args = CommandLine.arguments
-            let index = args.firstIndex(of: "--expand").flatMap { Int(args[safe: $0 + 1] ?? "") } ?? 0
+            // --view attention|all|fixable|exploited|item:<name>, then --select N (the first N CVEs, default 1)
+            if let i = args.firstIndex(of: "--view"), let v = args[safe: i + 1] {
+                let views: [String: SidebarItem] = [
+                    "attention": .attention, "all": .all, "fixable": .fixable, "exploited": .exploited,
+                ]
+                if v.hasPrefix("item:") {
+                    let name = String(v.dropFirst(5))
+                    model.sidebar = model.packages.first { $0.item.name == name }.map { .item($0.id) } ?? .all
+                } else {
+                    model.sidebar = views[v] ?? .all
+                }
+            }
+            let selectCount = args.firstIndex(of: "--select").flatMap { Int(args[safe: $0 + 1] ?? "") } ?? 1
             // Filter states: --show-levels HIGH,LOW  --fix apple|homebrew|appStore  --hide-major
             if let i = args.firstIndex(of: "--show-levels"), let v = args[safe: i + 1] {
                 model.severityFilter = Set(v.split(separator: ",").compactMap { Severity(rawValue: String($0)) })
@@ -24,7 +37,8 @@
             if let i = args.firstIndex(of: "--order"), let v = args[safe: i + 1] {
                 model.order = ListOrder.allCases.first { $0.rawValue.lowercased() == v.lowercased() } ?? .severity
             }
-            if let f = model.visible[safe: index] { model.expanded.insert(f.id) }
+            model.selection = Set(model.visibleEntries.prefix(selectCount).map(\.id))
+            if args.contains("--tick-all") { model.setAllVisible(true) }
 
             if args.contains("--patch-button") {
                 // The toolbar isn't drawn offscreen, so render the Patch Selected button at several counts.
@@ -78,10 +92,12 @@
                     PatchSheet(
                         request: PatchRequest(findings: model.findings), showScript: args.contains("--show-script")
                     ).background(Color(nsColor: .windowBackgroundColor)))
-                : AnyView(ContentView().environmentObject(model).frame(width: 1100, height: 760))
+                : AnyView(
+                    ContentView().environmentObject(model).frame(width: 1360, height: 820)
+                        .background(Color(nsColor: .windowBackgroundColor)))
             let host = NSHostingView(rootView: root)
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760), styleMask: [.titled], backing: .buffered,
+                contentRect: NSRect(x: 0, y: 0, width: 1360, height: 820), styleMask: [.titled], backing: .buffered,
                 defer: false)
             window.contentView = host
             host.layoutSubtreeIfNeeded()

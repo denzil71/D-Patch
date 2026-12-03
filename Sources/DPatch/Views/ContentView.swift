@@ -1,31 +1,41 @@
 import SwiftUI
 
+/// The main window: the library sidebar, then the Overview, or the CVE list beside the selected
+/// CVE's details.
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject private var updates = UpdateChecker.shared
-    @State private var patch: PatchRequest?
 
     var body: some View {
         NavigationSplitView {
-            DateSidebar()
-                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
+            LibrarySidebar()
+                .navigationSplitViewColumnWidth(min: 200, ideal: 236, max: 320)
         } detail: {
-            FindingList()
-                .searchable(text: $model.search, placement: .toolbar, prompt: "CVE, app or keyword")
+            if model.sidebar == .overview {
+                OverviewView()
+            } else {
+                HSplitView {
+                    CVEListPane().frame(minWidth: 360, idealWidth: 460, maxWidth: 640)
+                    DetailPane()
+                }
+            }
         }
+        .navigationTitle(title)
+        .navigationSubtitle(subtitle)
+        .searchable(text: $model.search, placement: .toolbar, prompt: "CVE, app or keyword")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     model.scan()
                 } label: {
-                    Label("Scan", systemImage: "arrow.clockwise")
+                    Label("Scan Now", systemImage: "arrow.clockwise")
                 }
                 .disabled(model.isScanning)
-                .help("Scan this Mac against the CVE database (⌘R)")
+                .help("Scan this Mac against the CVE databases (⌘R)")
 
-                PatchButton(count: model.checked.count) {
-                    patch = PatchRequest(findings: model.checkedFindings)
-                }
+                SortFilterMenu()
+
+                PatchButton(count: model.ticked.count) { model.updateTicked() }
             }
         }
         .alert(
@@ -43,8 +53,7 @@ struct ContentView: View {
         } message: { notice in
             Text(notice.message)
         }
-        .safeAreaInset(edge: .bottom) { StatusBar() }
-        .sheet(item: $patch) { PatchSheet(request: $0) { model.checked.removeAll() } }
+        .sheet(item: $model.patchRequest) { PatchSheet(request: $0) { model.ticked.removeAll() } }
         .alert(
             "Scan failed",
             isPresented: Binding(
@@ -56,10 +65,97 @@ struct ContentView: View {
             Text(model.errorMessage ?? "")
         }
     }
+
+    private var title: String {
+        switch model.sidebar ?? .all {
+        case .overview: "Overview"
+        case .attention: "Needs Attention"
+        case .all: "All CVEs"
+        case .fixable: "Fixable Now"
+        case .exploited: "Exploited in the Wild"
+        case .item(let key): model.package(key)?.item.name ?? "D-Patch"
+        }
+    }
+
+    /// "72 CVEs · 2 fixable now · 70 waiting for a fix", for what the view holds (before filters).
+    private var subtitle: String {
+        guard let result = model.result else { return "" }
+        let view = model.sidebar ?? .all
+        if view == .overview {
+            return "Last scan \(result.scannedAt.formatted(date: .abbreviated, time: .shortened))"
+        }
+        let inView = model.entries.filter(view.includes)
+        let n = inView.count
+        let fixable = inView.filter(\.isFixable).count
+        let cves = "\(n) CVE\(n == 1 ? "" : "s")"
+        switch view {
+        case .overview, .all: return "\(cves) · \(fixable) fixable now · \(n - fixable) waiting for a fix"
+        case .fixable:
+            let updates = Set(inView.flatMap(\.fixes).map(\.key)).count
+            return "\(cves) · \(updates) update\(updates == 1 ? "" : "s") available"
+        case .attention, .exploited: return "\(cves) · \(fixable) fixable now"
+        case .item(let key):
+            let source = model.package(key)?.item.sourceName ?? ""
+            return "\(source) · \(cves) · " + (fixable > 0 ? "update available" : "no update available yet")
+        }
+    }
 }
 
-/// The toolbar's Patch Selected button. Its width is fixed, sized for "Patch Selected (99+)", so it
-/// doesn't grow as CVEs are ticked; above 99 the count shows as 99+ (the tooltip has the exact number).
+/// Sort order, and the severity, fix-source and major-upgrade filters.
+private struct SortFilterMenu: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        Menu {
+            Picker("Sort By", selection: $model.order) {
+                ForEach(ListOrder.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            Section("Severity") {
+                ForEach(model.severitiesFound, id: \.self) { level in
+                    Toggle(
+                        level.label,
+                        isOn: Binding(
+                            get: { model.severityFilter.isEmpty || model.severityFilter.contains(level) },
+                            set: { on in toggle(level, on) }))
+                }
+            }
+            Section("Fix") {
+                Picker("Fix", selection: $model.fixFilter) {
+                    Text("All Fixes").tag(FixKind?.none)
+                    ForEach(FixKind.allCases.filter { $0 != FixKind.none || model.showUnfixed }) {
+                        Text($0.rawValue).tag(FixKind?.some($0))
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                Toggle("Hide Major macOS Upgrades", isOn: $model.hideMajorUpgrades)
+                    .disabled(!model.findings.contains(where: \.isMajorUpgrade))
+            }
+            Divider()
+            Button("Clear Filters") { model.clearFilters() }.disabled(!model.filtersActive)
+        } label: {
+            Label(
+                "Sort and Filter",
+                systemImage: model.filtersActive
+                    ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+        .help("Sort the CVEs, or filter them by severity or fix")
+    }
+
+    /// Every level starts shown; hiding one keeps the rest, and the last shown level stays.
+    private func toggle(_ level: Severity, _ on: Bool) {
+        let found = Set(model.severitiesFound)
+        var shown = model.severityFilter.isEmpty ? found : model.severityFilter
+        if on { shown.insert(level) } else { shown.remove(level) }
+        guard !shown.isEmpty else { return }
+        model.severityFilter = shown == found ? [] : shown
+    }
+}
+
+/// The toolbar's Update button. Its width is fixed, sized for "Update 99+ Items…", so it doesn't
+/// grow as updates are ticked; above 99 the count shows as 99+ (the tooltip has the exact number).
 struct PatchButton: View {
     var count: Int
     var action: () -> Void
@@ -73,7 +169,7 @@ struct PatchButton: View {
                 }
                 .monospacedDigit()
             } icon: {
-                Image(systemName: "bandage")
+                Image(systemName: "arrow.up")
             }
             .labelStyle(.titleAndIcon)
         }
@@ -81,105 +177,16 @@ struct PatchButton: View {
         .disabled(count == 0)
         .help(
             count == 0
-                ? "Download and install the fixes for the ticked CVEs"
-                : "Download and install the fixes for the \(count) ticked CVE\(count == 1 ? "" : "s")")
+                ? "Tick the updates you want, then install them"
+                : "Install the \(count) ticked update\(count == 1 ? "" : "s")")
     }
 
     static func title(_ count: Int) -> String {
         switch count {
-        case 0: return "Patch Selected"
-        case 1...99: return "Patch Selected (\(count))"
-        default: return "Patch Selected (99+)"
+        case 0: return "Update"
+        case 1: return "Update 1 Item…"
+        case 2...99: return "Update \(count) Items…"
+        default: return "Update 99+ Items…"
         }
-    }
-}
-
-struct DateSidebar: View {
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        List(selection: $model.filter) {
-            Section {
-                HStack {
-                    Label("All dates", systemImage: "calendar")
-                    Spacer()
-                    CountBadges(
-                        counts: model.days.reduce(into: [:]) { total, d in
-                            total.merge(d.counts, uniquingKeysWith: +)
-                        })
-                }
-                .tag(DayFilter.all)
-            }
-            Section("Published") {
-                ForEach(model.days) { d in
-                    HStack {
-                        Text(d.day, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
-                        Spacer()
-                        CountBadges(counts: d.counts)
-                    }
-                    .tag(DayFilter.day(d.day))
-                }
-            }
-        }
-        .listStyle(.sidebar)
-    }
-}
-
-struct CountBadges: View {
-    var counts: [Severity: Int]
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(Severity.allCases.reversed(), id: \.self) { s in
-                if let n = counts[s], n > 0 {
-                    Badge(text: "\(n)", color: s.color).help("\(n) \(s.label.lowercased())")
-                }
-            }
-        }
-    }
-}
-
-struct Badge: View {
-    var text: String
-    var color: Color
-
-    var body: some View {
-        Text(text)
-            .font(.caption.weight(.semibold).monospacedDigit())
-            .foregroundStyle(.white)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .background(color, in: Capsule())
-    }
-}
-
-struct StatusBar: View {
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        HStack(spacing: 8) {
-            if model.isScanning {
-                ProgressView().controlSize(.small)
-                Text(model.status).lineLimit(1).truncationMode(.middle)
-            } else if let r = model.result {
-                Text(
-                    "Last scan \(r.scannedAt.formatted(date: .abbreviated, time: .shortened)) · \(r.itemsChecked) installed items · \(r.cvesChecked) \((r.severities ?? Severity.defaults).map { $0.label.lowercased() }.joined(separator: "/")) CVEs from the last \(r.lookbackDays) days"
-                )
-                .lineLimit(1)
-                if !r.warnings.isEmpty {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.yellow)
-                        .help(r.warnings.joined(separator: "\n"))
-                }
-            } else {
-                Text("Not scanned yet")
-            }
-            Spacer()
-        }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(.bar)
     }
 }

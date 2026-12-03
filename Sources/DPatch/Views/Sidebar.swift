@@ -1,0 +1,157 @@
+import SwiftUI
+
+/// The views (Needs attention, All CVEs, Fixable now, Exploited), then the affected packages under
+/// Homebrew and Applications, and the last scan at the bottom.
+struct LibrarySidebar: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let packages = model.packages
+        let brew = packages.filter(\.isHomebrew)
+        let apps = packages.filter { !$0.isHomebrew }
+        List(selection: $model.sidebar) {
+            Section {
+                Label {
+                    Text("Overview")
+                } icon: {
+                    Image(systemName: "checkmark.shield").foregroundStyle(Color.accentColor)
+                }
+                .tag(SidebarItem.overview)
+                ViewRow(
+                    title: "Needs attention", systemImage: "exclamationmark.circle", tint: .red,
+                    count: model.count(.attention)
+                )
+                .tag(SidebarItem.attention)
+                ViewRow(
+                    title: "All CVEs", systemImage: "list.bullet.rectangle", tint: .accentColor,
+                    count: model.count(.all)
+                )
+                .tag(SidebarItem.all)
+                ViewRow(
+                    title: "Fixable now", systemImage: "arrow.up.circle", tint: .accentColor,
+                    count: model.count(.fixable), prominent: true
+                )
+                .tag(SidebarItem.fixable)
+                ViewRow(title: "Exploited", systemImage: "flame", tint: .orange, count: model.count(.exploited))
+                    .tag(SidebarItem.exploited)
+            }
+            if !brew.isEmpty {
+                Section("Homebrew") {
+                    ForEach(brew) { PackageRow(package: $0).tag(SidebarItem.item($0.id)) }
+                }
+            }
+            if !apps.isEmpty {
+                Section("Applications") {
+                    ForEach(apps) { PackageRow(package: $0).tag(SidebarItem.item($0.id)) }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) { ScanFooter() }
+    }
+}
+
+private struct ViewRow: View {
+    var title: String
+    var systemImage: String
+    var tint: Color
+    var count: Int
+    /// Fixable now's count stands out, as a filled badge.
+    var prominent = false
+
+    var body: some View {
+        HStack {
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: systemImage).foregroundStyle(tint)
+            }
+            Spacer()
+            if prominent && count > 0 {
+                Text("\(count)")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(Color.accentColor, in: Capsule())
+            } else {
+                Text("\(count)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+private struct PackageRow: View {
+    var package: PackageSummary
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(package.highest.color)
+                .frame(width: 8, height: 8)
+                .padding(.horizontal, 4)
+                .help("Highest: \(package.highest.label)")
+            Text(package.item.name).lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 4)
+            if package.hasFix {
+                Image(systemName: "arrow.up.circle.fill")
+                    .foregroundStyle(Color.accentColor)
+                    .help("Update available")
+                    .accessibilityLabel("Update available")
+            }
+            Text("\(package.count)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// When the last scan ran and how much it covered, or the scan's progress.
+private struct ScanFooter: View {
+    @EnvironmentObject var model: AppModel
+
+    private static let when: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .short
+        f.doesRelativeDateFormatting = true
+        return f
+    }()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Divider().padding(.bottom, 6)
+            if model.isScanning {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text(model.status).lineLimit(2)
+                }
+            } else if let r = model.result {
+                HStack(alignment: .top, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Last scan \(Self.when.string(from: r.scannedAt).lowercasedFirst)")
+                        Text("\(r.itemsChecked) items checked")
+                    }
+                    Spacer()
+                    if !r.warnings.isEmpty {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.yellow)
+                            .help(r.warnings.joined(separator: "\n"))
+                    }
+                }
+            } else {
+                Text("Not scanned yet")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+    }
+}
+
+extension String {
+    /// "Today at 08:20" → "today at 08:20", to follow "Last scan".
+    fileprivate var lowercasedFirst: String {
+        guard let first = first, first.isUppercase, !(dropFirst().first?.isUppercase ?? false) else { return self }
+        return first.lowercased() + dropFirst()
+    }
+}
