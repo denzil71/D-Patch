@@ -322,7 +322,7 @@ private struct ThisMac: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Check how this Mac is set up").fontWeight(.semibold)
                         Text(
-                            "FileVault, the firewall, Gatekeeper, the screen lock, sharing and more. Read-only, a few seconds."
+                            "FileVault, the firewall, Gatekeeper, end-of-life software, apps that aren't notarized and more. Read-only, about 15 seconds."
                         )
                         .font(.callout)
                         .foregroundStyle(.secondary)

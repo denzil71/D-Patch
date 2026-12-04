@@ -101,25 +101,42 @@ struct SystemRunner: CommandRunning {
     }
 }
 
+/// One check. Most give one result; some give one per item they find (each end-of-life product, say),
+/// with ids that start with the check's id and a colon ("eol:python@3.9").
 struct AuditCheck: Sendable {
     var id: String
     var title: String
-    var run: @Sendable (CommandRunning) async -> AuditResult
+    var runAll: @Sendable (CommandRunning) async -> [AuditResult]
+
+    init(id: String, title: String, run: @escaping @Sendable (CommandRunning) async -> AuditResult) {
+        self.id = id
+        self.title = title
+        self.runAll = { [await run($0)] }
+    }
+
+    init(id: String, title: String, results: @escaping @Sendable (CommandRunning) async -> [AuditResult]) {
+        self.id = id
+        self.title = title
+        self.runAll = results
+    }
+
+    /// Whether a result came from this check.
+    func produced(_ resultID: String) -> Bool { resultID == id || resultID.hasPrefix(id + ":") }
 }
 
 /// Runs the checks. Everything is read-only: no command changes a setting or needs a password.
 enum Auditor {
-    static var checks: [AuditCheck] { SecuritySettingsChecks.all }
+    static var checks: [AuditCheck] { SecuritySettingsChecks.all + SoftwareHealthChecks.all }
 
     static func run(
-        runner: CommandRunning = SystemRunner(), now: Date = Date(),
+        _ checks: [AuditCheck] = Auditor.checks, runner: CommandRunning = SystemRunner(), now: Date = Date(),
         progress: @escaping (Int, Int, String) -> Void = { _, _, _ in }
     ) async -> AuditReport {
         var results: [AuditResult] = []
         let all = checks
         for (i, check) in all.enumerated() {
             progress(i, all.count, check.title)
-            results.append(await check.run(runner))
+            results.append(contentsOf: await check.runAll(runner))
         }
         progress(all.count, all.count, "")
         return AuditReport(ranAt: now, results: results)
@@ -141,9 +158,11 @@ enum Auditor {
         return 0
     }
 
-    /// Runs one check again (Check Again on a result).
-    static func recheck(_ id: String, runner: CommandRunning = SystemRunner()) async -> AuditResult? {
-        guard let check = checks.first(where: { $0.id == id }) else { return nil }
-        return await check.run(runner)
+    /// Runs again the check that produced a result (Check Again), returning its id and fresh results.
+    static func recheck(_ resultID: String, runner: CommandRunning = SystemRunner()) async -> (
+        checkID: String, results: [AuditResult]
+    )? {
+        guard let check = checks.first(where: { $0.produced(resultID) }) else { return nil }
+        return (check.id, await check.runAll(runner))
     }
 }

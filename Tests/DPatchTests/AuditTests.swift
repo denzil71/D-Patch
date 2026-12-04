@@ -47,7 +47,7 @@ private func wellSetUp(now: Date = Date()) -> [String: CommandOutput] {
 
 @Suite struct AuditTests {
     @Test func aWellSetUpMacPassesEverything() async {
-        let report = await Auditor.run(runner: RecordedRunner(answers: wellSetUp()))
+        let report = await Auditor.run(SecuritySettingsChecks.all, runner: RecordedRunner(answers: wellSetUp()))
         #expect(report.results.count == SecuritySettingsChecks.all.count)
         #expect(report.results.allSatisfy { $0.status == .passed }, "\(report.results.filter { $0.status != .passed })")
         #expect(report.summary == "15 passed")
@@ -63,7 +63,7 @@ private func wellSetUp(now: Date = Date()) -> [String: CommandOutput] {
         a["/usr/bin/defaults read \(lw) GuestEnabled"] = ok("1")
         a["/usr/bin/nc -z -G 1 127.0.0.1 22"] = ok("")
         a["/usr/bin/defaults read \(swu) CriticalUpdateInstall"] = ok("0")
-        let report = await Auditor.run(runner: RecordedRunner(answers: a))
+        let report = await Auditor.run(SecuritySettingsChecks.all, runner: RecordedRunner(answers: a))
         func status(_ id: String) -> AuditStatus? { report.results.first { $0.id == id }?.status }
         #expect(status("gatekeeper") == .recommended)
         #expect(status("stealth") == .recommended)
@@ -87,7 +87,7 @@ private func wellSetUp(now: Date = Date()) -> [String: CommandOutput] {
         a["/usr/sbin/spctl --status"] = ok("something unexpected")
         a.removeValue(forKey: "/usr/bin/csrutil status")
         a.removeValue(forKey: "/usr/bin/nc -z -G 1 127.0.0.1 5900")
-        let report = await Auditor.run(runner: RecordedRunner(answers: a))
+        let report = await Auditor.run(SecuritySettingsChecks.all, runner: RecordedRunner(answers: a))
         for id in ["gatekeeper", "sip", "screensharing"] {
             let r = report.results.first { $0.id == id }!
             #expect(r.status == .couldntCheck, "\(id)")
@@ -126,7 +126,7 @@ private func wellSetUp(now: Date = Date()) -> [String: CommandOutput] {
         var a = wellSetUp()
         a["/usr/sbin/spctl --status"] = ok("assessments disabled")
         let r = await Auditor.recheck("gatekeeper", runner: RecordedRunner(answers: a))
-        #expect(r?.status == .recommended)
+        #expect(r?.checkID == "gatekeeper" && r?.results.first?.status == .recommended)
         #expect(await Auditor.recheck("nonsense", runner: RecordedRunner(answers: a)) == nil)
     }
 }

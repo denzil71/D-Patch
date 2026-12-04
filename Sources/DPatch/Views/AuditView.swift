@@ -57,7 +57,7 @@ private struct AuditStart: View {
                     } else {
                         HStack(spacing: 10) {
                             Button("Run Audit") { model.runAudit() }.buttonStyle(.borderedProminent)
-                            Text("Takes a few seconds").font(.callout).foregroundStyle(.secondary)
+                            Text("Takes about 15 seconds").font(.callout).foregroundStyle(.secondary)
                         }
                         .controlSize(.large)
                         .padding(.top, 6)
@@ -66,14 +66,18 @@ private struct AuditStart: View {
                 .frame(maxWidth: .infinity)
 
                 Card(title: "What it checks") {
-                    Text(
-                        "FileVault, the firewall and its stealth mode, Gatekeeper, System Integrity Protection, "
+                    CheckGroup(
+                        title: "Security settings",
+                        text: "FileVault, the firewall and its stealth mode, Gatekeeper, System Integrity Protection, "
                             + "automatic security updates and XProtect, the screen lock, automatic login and the guest "
                             + "account, Remote Login, Screen Sharing and File Sharing, administrator accounts, and apps "
-                            + "that accept network connections."
-                    )
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 10)
+                            + "that accept network connections.")
+                    Divider()
+                    CheckGroup(
+                        title: "Software health",
+                        text: "Software past its end of life (Python, Node, macOS and others), Homebrew formulae that "
+                            + "are deprecated or disabled, apps that aren't notarized or that need Rosetta, and "
+                            + "background items that are left over or unsigned.")
                 }
                 Card(title: "What it doesn't do") {
                     VStack(alignment: .leading, spacing: 6) {
@@ -81,7 +85,9 @@ private struct AuditStart: View {
                         Text(
                             "• It doesn't ask for your password. A setting that can only be read with one is checked another way, or marked Couldn't check with instructions for checking it yourself."
                         )
-                        Text("• It doesn't read your files, and sends nothing about this Mac anywhere.")
+                        Text(
+                            "• It doesn't read your files. The only thing it sends is the names of software products (python, nodejs…) to endoflife.date, for their end-of-life dates."
+                        )
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 10)
@@ -328,6 +334,20 @@ private struct AuditDetail: View {
         case .passed: .green
         case .info, .couldntCheck: .secondary
         }
+    }
+}
+
+/// One group of checks on the start page.
+private struct CheckGroup: View {
+    var title: String
+    var text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).fontWeight(.semibold)
+            Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 10)
     }
 }
 

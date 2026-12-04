@@ -254,10 +254,16 @@ final class AppModel: ObservableObject {
             await MainActor.run {
                 self.rechecking.remove(id)
                 guard let fresh, var report = self.audit,
-                    let i = report.results.firstIndex(where: { $0.id == id })
+                    let check = Auditor.checks.first(where: { $0.id == fresh.checkID }),
+                    let at = report.results.firstIndex(where: { check.produced($0.id) })
                 else { return }
-                report.results[i] = fresh
+                // Replace that check's results where they were, so the list doesn't jump.
+                report.results.removeAll { check.produced($0.id) }
+                report.results.insert(contentsOf: fresh.results, at: min(at, report.results.count))
                 self.audit = report
+                if !fresh.results.contains(where: { $0.id == id }) {
+                    self.auditSelection = fresh.results.first?.id
+                }
                 try? Storage.save(report, to: Storage.auditURL)
             }
         }
