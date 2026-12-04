@@ -90,6 +90,11 @@ enum Prefs {
         get { d.string(forKey: "listOrder").flatMap(ListOrder.init(rawValue:)) ?? .severity }
         set { d.set(newValue.rawValue, forKey: "listOrder") }
     }
+    /// Audit results the user chose to ignore, by `AuditResult.id`; they stay ignored in later audits.
+    static var auditIgnored: Set<String> {
+        get { Set(d.stringArray(forKey: "auditIgnored") ?? []) }
+        set { d.set(newValue.sorted(), forKey: "auditIgnored") }
+    }
     /// Scan again when an update run finishes, to confirm the CVEs it fixed are gone.
     static var rescanAfterUpdate: Bool {
         get { d.object(forKey: "rescanAfterUpdate") as? Bool ?? true }

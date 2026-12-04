@@ -46,7 +46,7 @@ struct LibrarySidebar: View {
                     if model.isAuditing {
                         ProgressView().controlSize(.mini)
                     } else if let audit = model.audit {
-                        let n = audit.recommendationCount
+                        let n = audit.recommendationCount(ignoring: model.ignored)
                         if n > 0 {
                             Text("\(n)")
                                 .font(.caption.weight(.bold).monospacedDigit())

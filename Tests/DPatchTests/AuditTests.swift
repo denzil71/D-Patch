@@ -130,3 +130,44 @@ private func wellSetUp(now: Date = Date()) -> [String: CommandOutput] {
         #expect(await Auditor.recheck("nonsense", runner: RecordedRunner(answers: a)) == nil)
     }
 }
+
+@Suite struct AuditReportTests {
+    private func report() async -> AuditReport {
+        await Auditor.run(runner: DemoAuditRunner(), now: Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    @Test func demoDataExercisesEveryCheck() async {
+        let r = await report()
+        for check in Auditor.checks {
+            #expect(r.results.contains { check.produced($0.id) }, "\(check.id)")
+        }
+        #expect(
+            !r.results.contains { $0.status == .couldntCheck },
+            "\(r.results.filter { $0.status == .couldntCheck }.map(\.id))")
+        for status in [AuditStatus.recommended, .consider, .info, .passed] {
+            #expect(r.results.contains { $0.status == status }, "\(status)")
+        }
+    }
+
+    @Test func ignoredResultsLeaveTheSummary() async {
+        let r = await report()
+        let rec = r.recommendationCount()
+        let gatekeeper = r.results.first { $0.id == "gatekeeper" }!
+        #expect(gatekeeper.status == .recommended)
+        #expect(r.recommendationCount(ignoring: ["gatekeeper"]) == rec - 1)
+        #expect(r.summary(ignoring: ["gatekeeper"]).hasSuffix("1 ignored"))
+        // A passed result can't be ignored.
+        #expect(r.active(ignoring: ["filevault"]).contains { $0.id == "filevault" })
+    }
+
+    @Test func markdownReport() async {
+        let md = await report().markdown(ignoring: ["guest"], computer: "Alex's Mac", macOS: "27.2.1")
+        #expect(md.hasPrefix("# Security audit: Alex's Mac"))
+        #expect(md.contains("## Recommended") && md.contains("## Passed") && md.contains("## Ignored"))
+        #expect(md.contains("### Turn Gatekeeper back on"))
+        #expect(md.contains("```\nsudo spctl --master-enable\n```"))
+        #expect(md.contains("Checked with `spctl --status`: assessments disabled"))
+        let ignoredAt = md.range(of: "## Ignored")!.lowerBound
+        #expect(md.range(of: "### Turn off the guest account")!.lowerBound > ignoredAt)
+    }
+}
