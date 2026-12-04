@@ -1,6 +1,6 @@
 # Plan: "This Mac" — a security audit for D-Patch
 
-Status: planned, design in progress (December 2026).
+Status: stage 1 (security settings) released in 1.0.0; stage 2 (software health) in progress (December 2026).
 
 ## Goal
 
