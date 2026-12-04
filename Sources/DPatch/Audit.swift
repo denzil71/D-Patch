@@ -126,7 +126,7 @@ struct AuditCheck: Sendable {
 
 /// Runs the checks. Everything is read-only: no command changes a setting or needs a password.
 enum Auditor {
-    static var checks: [AuditCheck] { SecuritySettingsChecks.all + SoftwareHealthChecks.all }
+    static var checks: [AuditCheck] { SecuritySettingsChecks.all + SoftwareHealthChecks.all + PostQuantumChecks.all }
 
     static func run(
         _ checks: [AuditCheck] = Auditor.checks, runner: CommandRunning = SystemRunner(), now: Date = Date(),

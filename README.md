@@ -56,6 +56,8 @@ A sidebar beside the Overview, or beside the CVE list and details, in the style 
 
 **Software health:** software past its end of life (Homebrew's Python, Node, PostgreSQL, Ruby, PHP, Go, OpenSSL and others, and macOS itself, from [endoflife.date](https://endoflife.date)); Homebrew formulae and casks that are deprecated or disabled; apps that aren't notarized, split into not signed, signed but not notarized, and not confirmed (Gatekeeper doesn't always say when it's off); Intel-only apps that need Rosetta; and LaunchAgents and LaunchDaemons whose program is missing or unsigned.
 
+**Post-quantum readiness:** whether SSH prefers a post-quantum key exchange (such as `mlkem768x25519-sha256`) after `~/.ssh/config` is applied; SSH keys that are DSA or RSA under 3072 bits (read from the `.pub` files only); whether Homebrew's OpenSSL lists ML-KEM; and whether macOS uses post-quantum TLS (X25519MLKEM768, from macOS 26) without the `AllowPQTLSFallback` compatibility setting.
+
 Results are grouped as **Recommended**, **Worth considering**, **For your information**, **Couldn't check** and **Passed**. Each one that needs action explains why it matters and **how to fix it**: numbered steps, an **Open …** button that goes to the right System Settings pane, and, where there is one, the Terminal command with **Copy**. Each shows how D-Patch checked (the command and what it returned) and the matching rule in the [macOS Security Compliance Project](https://github.com/usnistgov/macos_security). After making a change, **Check Again** confirms it without running the whole audit. The last audit is kept in `~/Library/Application Support/D-Patch/audit.json`; `D-Patch --audit` runs it from the command line.
 
 ### Automatic scan

@@ -303,7 +303,7 @@ private struct ThisMac: View {
                 }
                 if !top.isEmpty { Divider() }
                 HStack(spacing: 12) {
-                    Text(top.isEmpty ? "Nothing to change. \(audit.summary)." : audit.summary)
+                    Text((top.isEmpty ? "Nothing to change. \(audit.summary)" : audit.summary) + pqNote(audit))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 8)
@@ -337,6 +337,12 @@ private struct ThisMac: View {
             }
         }
     }
+}
+
+/// " · post-quantum ready" when every post-quantum check passed.
+private func pqNote(_ audit: AuditReport) -> String {
+    let pq = audit.results.filter { $0.group == .postQuantum }
+    return !pq.isEmpty && pq.allSatisfy { $0.status == .passed } ? " · post-quantum ready" : ""
 }
 
 /// When scans run and what they check against, with a way into Settings.

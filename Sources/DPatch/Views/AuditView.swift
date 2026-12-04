@@ -78,6 +78,12 @@ private struct AuditStart: View {
                         text: "Software past its end of life (Python, Node, macOS and others), Homebrew formulae that "
                             + "are deprecated or disabled, apps that aren't notarized or that need Rosetta, and "
                             + "background items that are left over or unsigned.")
+                    Divider()
+                    CheckGroup(
+                        title: "Post-quantum readiness",
+                        text: "Whether SSH uses post-quantum key exchange, the strength of your SSH keys, whether "
+                            + "Homebrew's OpenSSL supports the new algorithms (ML-KEM), and whether macOS protects its "
+                            + "own connections with post-quantum TLS.")
                 }
                 Card(title: "What it doesn't do") {
                     VStack(alignment: .leading, spacing: 6) {
