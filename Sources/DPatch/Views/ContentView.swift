@@ -89,7 +89,8 @@ struct ContentView: View {
         }
         if view == .audit {
             guard let audit = model.audit else { return "Not run yet" }
-            return "\(audit.ranAt.formatted(date: .abbreviated, time: .shortened)) · \(audit.summary)"
+            return
+                "\(audit.ranAt.formatted(date: .abbreviated, time: .shortened)) · \(audit.summary(ignoring: model.ignored))"
         }
         let inView = model.entries.filter(view.includes)
         let n = inView.count

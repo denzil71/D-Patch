@@ -68,17 +68,71 @@ struct AuditReport: Codable {
     var ranAt: Date
     var results: [AuditResult]
 
-    func count(_ status: AuditStatus) -> Int { results.filter { $0.status == status }.count }
-    var recommendationCount: Int { results.filter(\.status.isRecommendation).count }
+    /// Results the user hasn't ignored. A passed result can't be ignored, so it always counts.
+    func active(ignoring ignored: Set<String> = []) -> [AuditResult] {
+        results.filter { $0.status == .passed || !ignored.contains($0.id) }
+    }
 
-    /// "2 recommended · 1 to consider · 8 passed".
-    var summary: String {
+    func count(_ status: AuditStatus, ignoring ignored: Set<String> = []) -> Int {
+        active(ignoring: ignored).filter { $0.status == status }.count
+    }
+
+    func recommendationCount(ignoring ignored: Set<String> = []) -> Int {
+        active(ignoring: ignored).filter(\.status.isRecommendation).count
+    }
+
+    /// Ignored results that are still in this report.
+    func ignoredCount(_ ignored: Set<String>) -> Int { results.count - active(ignoring: ignored).count }
+
+    /// "2 recommended · 1 to consider · 8 passed · 1 ignored".
+    func summary(ignoring ignored: Set<String> = []) -> String {
         var parts: [String] = []
-        if count(.recommended) > 0 { parts.append("\(count(.recommended)) recommended") }
-        if count(.consider) > 0 { parts.append("\(count(.consider)) to consider") }
-        if count(.couldntCheck) > 0 { parts.append("\(count(.couldntCheck)) couldn't check") }
+        let (rec, con, skip) = (
+            count(.recommended, ignoring: ignored), count(.consider, ignoring: ignored),
+            count(.couldntCheck, ignoring: ignored)
+        )
+        if rec > 0 { parts.append("\(rec) recommended") }
+        if con > 0 { parts.append("\(con) to consider") }
+        if skip > 0 { parts.append("\(skip) couldn't check") }
         parts.append("\(count(.passed)) passed")
+        if ignoredCount(ignored) > 0 { parts.append("\(ignoredCount(ignored)) ignored") }
         return parts.joined(separator: " · ")
+    }
+
+    var summary: String { summary() }
+
+    /// The whole audit as Markdown, to keep or share: every result with why it matters, how to fix it
+    /// and how D-Patch checked; ignored ones last.
+    func markdown(ignoring ignored: Set<String> = [], computer: String, macOS: String) -> String {
+        let when = ranAt.formatted(date: .long, time: .shortened)
+        var md = [
+            "# Security audit: \(computer)", "",
+            "macOS \(macOS) · audited \(when) by D-Patch · \(summary(ignoring: ignored))", "",
+            "D-Patch read this Mac's settings without changing anything.", "",
+        ]
+        func section(_ title: String, _ rows: [AuditResult]) {
+            guard !rows.isEmpty else { return }
+            md += ["## \(title)", ""]
+            for r in rows {
+                md += ["### \(r.title)", "", "*\(r.group.rawValue)* · \(r.finding)", ""]
+                if r.status != .passed {
+                    if !r.why.isEmpty { md += [r.why, ""] }
+                    if !r.steps.isEmpty {
+                        md += r.steps.enumerated().map { "\($0.offset + 1). \($0.element)" } + [""]
+                    }
+                    if let pane = r.pane { md += ["System Settings: \(pane.name)", ""] }
+                    if let command = r.command {
+                        md += ["```", command, "```", ""]
+                        if let note = r.commandNote { md += [note, ""] }
+                    }
+                }
+                md += ["Checked with `\(r.checkedWith)`: \(r.returned)" + (r.reference.map { " · \($0)" } ?? ""), ""]
+            }
+        }
+        let active = active(ignoring: ignored)
+        for status in AuditStatus.allCases { section(status.label, active.filter { $0.status == status }) }
+        section("Ignored", results.filter { $0.status != .passed && ignored.contains($0.id) })
+        return md.joined(separator: "\n")
     }
 }
 
@@ -126,10 +180,13 @@ struct AuditCheck: Sendable {
 
 /// Runs the checks. Everything is read-only: no command changes a setting or needs a password.
 enum Auditor {
+    /// The real Mac, or made-up answers while demo data is loaded.
+    static var defaultRunner: CommandRunning { FixtureData.isActive ? DemoAuditRunner() : SystemRunner() }
+
     static var checks: [AuditCheck] { SecuritySettingsChecks.all + SoftwareHealthChecks.all + PostQuantumChecks.all }
 
     static func run(
-        _ checks: [AuditCheck] = Auditor.checks, runner: CommandRunning = SystemRunner(), now: Date = Date(),
+        _ checks: [AuditCheck] = Auditor.checks, runner: CommandRunning = Auditor.defaultRunner, now: Date = Date(),
         progress: @escaping (Int, Int, String) -> Void = { _, _, _ in }
     ) async -> AuditReport {
         var results: [AuditResult] = []
@@ -159,7 +216,7 @@ enum Auditor {
     }
 
     /// Runs again the check that produced a result (Check Again), returning its id and fresh results.
-    static func recheck(_ resultID: String, runner: CommandRunning = SystemRunner()) async -> (
+    static func recheck(_ resultID: String, runner: CommandRunning = Auditor.defaultRunner) async -> (
         checkID: String, results: [AuditResult]
     )? {
         guard let check = checks.first(where: { $0.produced(resultID) }) else { return nil }

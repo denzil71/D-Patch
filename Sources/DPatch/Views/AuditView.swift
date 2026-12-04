@@ -129,7 +129,12 @@ private struct AuditList: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 6)
-                Button("Run Again") { model.runAudit() }.controlSize(.small)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Button("Run Again") { model.runAudit() }
+                    Button("Save Report…") { model.saveAuditReport() }
+                        .help("Save the audit as a Markdown file, to keep or share")
+                }
+                .controlSize(.small)
             }
             .padding(10)
             .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
@@ -137,8 +142,9 @@ private struct AuditList: View {
             .padding(.vertical, 10)
             Divider()
             List(selection: $model.auditSelection) {
+                let active = report.active(ignoring: model.ignored)
                 ForEach(AuditStatus.allCases, id: \.self) { status in
-                    let rows = report.results.filter { $0.status == status }
+                    let rows = active.filter { $0.status == status }
                     if !rows.isEmpty {
                         Section {
                             ForEach(rows) { AuditRow(result: $0).tag($0.id) }
@@ -147,6 +153,17 @@ private struct AuditList: View {
                                 Text(status.label)
                                 Text("\(rows.count)").foregroundStyle(.secondary)
                             }
+                        }
+                    }
+                }
+                let ignored = report.results.filter { $0.status != .passed && model.ignored.contains($0.id) }
+                if !ignored.isEmpty {
+                    Section {
+                        ForEach(ignored) { AuditRow(result: $0).tag($0.id).opacity(0.6) }
+                    } header: {
+                        HStack(spacing: 6) {
+                            Text("Ignored")
+                            Text("\(ignored.count)").foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -279,6 +296,23 @@ private struct AuditDetail: View {
                 Button(model.rechecking.contains(r.id) ? "Checking…" : "Check Again") { model.recheck(r.id) }
                     .disabled(model.rechecking.contains(r.id) || model.isAuditing)
                 Text("Made the change? Check Again confirms it without running the whole audit.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                if !passed {
+                    let isIgnored = model.ignored.contains(r.id)
+                    Button(isIgnored ? "Stop Ignoring" : "Ignore This Recommendation") {
+                        model.setIgnored(r.id, !isIgnored)
+                    }
+                    .buttonStyle(.link)
+                    .help(
+                        isIgnored
+                            ? "Count it again in the audit's summary"
+                            : "Move it to Ignored and leave it out of the summary, in this audit and later ones")
+                }
+            }
+            if model.ignored.contains(r.id) {
+                Label("Ignored. It stays ignored in later audits until you stop ignoring it.", systemImage: "eye.slash")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

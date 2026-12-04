@@ -275,7 +275,9 @@ private struct ThisMac: View {
 
     var body: some View {
         if let audit = model.audit, !model.isAuditing {
-            let top = audit.results.filter(\.status.isRecommendation).sorted { $0.status < $1.status }
+            let top = audit.active(ignoring: model.ignored).filter(\.status.isRecommendation).sorted {
+                $0.status < $1.status
+            }
             OverviewSection(
                 title: "This Mac",
                 trailingNote: "Audited \(audit.ranAt.formatted(date: .abbreviated, time: .shortened))"
@@ -303,7 +305,8 @@ private struct ThisMac: View {
                 }
                 if !top.isEmpty { Divider() }
                 HStack(spacing: 12) {
-                    Text((top.isEmpty ? "Nothing to change. \(audit.summary)" : audit.summary) + pqNote(audit))
+                    let summary = audit.summary(ignoring: model.ignored)
+                    Text((top.isEmpty ? "Nothing to change. \(summary)" : summary) + pqNote(audit))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 8)

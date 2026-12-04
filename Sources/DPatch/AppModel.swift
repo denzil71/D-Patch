@@ -50,6 +50,10 @@ final class AppModel: ObservableObject {
     @Published var auditSelection: String?
     /// Results being checked again.
     @Published var rechecking: Set<String> = []
+    /// Audit results the user chose to ignore (remembered between audits).
+    @Published var ignored: Set<String> = Prefs.auditIgnored {
+        didSet { Prefs.auditIgnored = ignored }
+    }
     /// List filters; an empty severity set shows every level.
     @Published var severityFilter: Set<Severity> = []
     @Published var fixFilter: FixKind?
@@ -266,6 +270,30 @@ final class AppModel: ObservableObject {
                 }
                 try? Storage.save(report, to: Storage.auditURL)
             }
+        }
+    }
+
+    func setIgnored(_ id: String, _ on: Bool) {
+        if on { ignored.insert(id) } else { ignored.remove(id) }
+    }
+
+    /// Saves the audit as a Markdown report, wherever the user chooses.
+    func saveAuditReport() {
+        guard let audit else { return }
+        let panel = NSSavePanel()
+        let df = DateFormatter()
+        df.dateFormat = "yyyy-MM-dd"
+        panel.nameFieldStringValue = "Security audit \(df.string(from: audit.ranAt)).md"
+        panel.allowedContentTypes = [.init(filenameExtension: "md") ?? .plainText]
+        panel.directoryURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let text = audit.markdown(
+            ignoring: ignored, computer: Host.current().localizedName ?? "This Mac",
+            macOS: ProcessInfo.processInfo.operatingSystemVersionString)
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            NSAlert(error: error).runModal()
         }
     }
 
