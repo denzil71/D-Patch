@@ -1,6 +1,6 @@
 # Plan: "This Mac" — a security audit for D-Patch
 
-Status: security settings released in 1.0.0, software health in 1.1.0, post-quantum readiness in 1.2.0; Save Report, Ignore and demo data in progress (December 2026).
+Status: complete. Security settings released in 1.0.0, software health in 1.1.0, post-quantum readiness in 1.2.0, and Save Report, Ignore and demo data in 1.3.0 (December 2026).
 
 ## Goal
 
