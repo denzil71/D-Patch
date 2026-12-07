@@ -36,6 +36,7 @@ A sidebar beside the Overview, or beside the CVE list and details, in the style 
   - **Scanning** — when the daily scan runs and which databases are checked, with a link to Settings.
 
   A banner at the top shows any macOS update Apple Software Update offers.
+- **Dock icon** — a badge with the number of CVEs listed, while D-Patch is open. Turn it off in **Settings › General**.
 - **Sidebar** — the Overview, then the views, each with its count:
   - **Needs attention** — CVEs scored Critical, plus any on CISA's Known Exploited Vulnerabilities list.
   - **All CVEs**.

@@ -21,6 +21,7 @@ private struct GeneralSettings: View {
     @AppStorage("rescanAfterUpdate") private var rescan = true
     @AppStorage("severities") private var severitiesRaw = "CRITICAL,HIGH"
     @AppStorage("showUnfixed") private var showUnfixed = true
+    @AppStorage("dockBadge") private var dockBadge = true
     @AppStorage("checkForUpdates") private var checkForUpdates = true
     @ObservedObject private var updates = UpdateChecker.shared
     @State private var scheduleError: String?
@@ -100,6 +101,11 @@ private struct GeneralSettings: View {
                         help:
                             "When off, they're left out of the list and notifications, and the list header says how many are hidden."
                     )
+                }
+                Toggle(isOn: $dockBadge) {
+                    Labelled(
+                        "Show the number of CVEs on the Dock icon",
+                        help: "Counts the CVEs listed at the levels above, while D-Patch is open.")
                 }
             } header: {
                 Text("Severity")

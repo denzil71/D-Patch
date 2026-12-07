@@ -10,4 +10,10 @@ import Testing
         #expect(PatchButton.title(100) == "Update 99+ Items…")
         #expect(PatchButton.title(168) == "Update 99+ Items…")
     }
+
+    @Test func dockBadge() {
+        #expect(ContentView.dockBadge(count: 14, enabled: true) == "14")
+        #expect(ContentView.dockBadge(count: 0, enabled: true) == nil)
+        #expect(ContentView.dockBadge(count: 14, enabled: false) == nil)
+    }
 }
