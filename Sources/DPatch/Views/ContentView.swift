@@ -5,6 +5,7 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject private var updates = UpdateChecker.shared
+    @AppStorage("dockBadge") private var dockBadge = true
 
     var body: some View {
         NavigationSplitView {
@@ -56,6 +57,10 @@ struct ContentView: View {
             Text(notice.message)
         }
         .sheet(item: $model.patchRequest) { PatchSheet(request: $0) { model.ticked.removeAll() } }
+        // The Dock icon shows how many CVEs affect this Mac; it follows every scan, scheduled ones too.
+        .onAppear { updateDockBadge() }
+        .onChange(of: model.entries.count) { updateDockBadge() }
+        .onChange(of: dockBadge) { updateDockBadge() }
         .alert(
             "Scan failed",
             isPresented: Binding(
@@ -66,6 +71,15 @@ struct ContentView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+    }
+
+    private func updateDockBadge() {
+        NSApp.dockTile.badgeLabel = Self.dockBadge(count: model.entries.count, enabled: dockBadge)
+    }
+
+    /// The Dock icon's badge: the number of CVEs listed, or none when there are none or it's turned off.
+    static func dockBadge(count: Int, enabled: Bool) -> String? {
+        enabled && count > 0 ? "\(count)" : nil
     }
 
     private var title: String {
