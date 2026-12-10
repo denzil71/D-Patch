@@ -12,8 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.3.2"
-BUILD_NUMBER="25"
+VERSION="1.3.3"
+BUILD_NUMBER="26"
 MIN_MACOS="14.0"
 APP="build/D-Patch.app"
 
@@ -110,6 +110,7 @@ cp "$BIN_DIR/DPatch" "$SIGNED/Contents/MacOS/DPatch"
 ICONSET="$WORK/AppIcon.iconset"
 swift Scripts/make-icon.swift "$ICONSET"
 iconutil -c icns "$ICONSET" -o "$SIGNED/Contents/Resources/AppIcon.icns"
+cp LICENSE "$SIGNED/Contents/Resources/LICENSE.txt"
 
 # SwiftPM dependency resource bundles (e.g. HighlightSwift's highlight.js) sit next to the built
 # products and Bundle.module finds them in the app's Contents/Resources. Verify that every bundle
@@ -157,6 +158,7 @@ cat > "$SIGNED/Contents/Info.plist" <<PLIST
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>
     <key>CFBundleVersion</key><string>${BUILD_NUMBER}</string>
+    <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Damon Matthews and contributors. PolyForm Small Business License 1.0.0.</string>
     <key>LSMinimumSystemVersion</key><string>${MIN_MACOS}</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSHighResolutionCapable</key><true/>
@@ -190,6 +192,7 @@ if (( DMG )); then
     STAGE=$(mktemp -d)
     ditto "$SIGNED" "$STAGE/D-Patch.app"
     ln -s /Applications "$STAGE/Applications"
+    cp LICENSE "$STAGE/LICENSE.txt"
     mkdir -p dist
     hdiutil create -volname "D-Patch $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$DMG_PATH" >/dev/null
     rm -rf "$STAGE"
