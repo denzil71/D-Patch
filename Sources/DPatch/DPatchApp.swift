@@ -70,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct DPatchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @ObservedObject private var updates = UpdateChecker.shared
     @StateObject private var model = AppModel()
 
     var body: some Scene {
@@ -85,7 +86,8 @@ struct DPatchApp: App {
                     .disabled(model.isAuditing)
             }
             CommandGroup(after: .appInfo) {
-                Button("Check for Updates…") { Task { await UpdateChecker.shared.check(userInitiated: true) } }
+                Button("Check for Updates…") { UpdateChecker.shared.check() }
+                    .disabled(!updates.canCheck)
             }
             CommandGroup(after: .newItem) {
                 Button("Scan Now") { model.scan() }

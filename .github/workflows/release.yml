@@ -2,6 +2,8 @@
 # The tag must match VERSION in build.sh. Release notes are the annotated tag's message (if any),
 # then GitHub's generated list of changes, then the install instructions (.github/release-footer.md,
 # or release-footer-notarized.md once the Developer ID secrets are set).
+# Notarized releases are also added to the Sparkle appcast on the gh-pages branch
+# (https://denzil71.github.io/D-Patch/appcast.xml), which installed copies check for updates.
 name: Release
 
 on:
@@ -86,6 +88,27 @@ jobs:
             xcrun stapler validate build/D-Patch.app
             xcrun stapler validate "dist/D-Patch-$VERSION.dmg"
           fi
+      - name: Sign the update for Sparkle
+        # D-Patch checks this EdDSA signature against SUPublicEDKey in its Info.plist before
+        # installing an update. SPARKLE_ED_PRIVATE_KEY is the private key exported with
+        # `generate_keys --account dpatch -x <file>`.
+        if: env.NOTARIZED == '1'
+        env:
+          SPARKLE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$SPARKLE_KEY" ]]; then
+            echo "::error::No SPARKLE_ED_PRIVATE_KEY secret: without it this release can't be offered to installed copies."
+            exit 1
+          fi
+          DMG="dist/D-Patch-$VERSION.dmg"
+          KEY="$RUNNER_TEMP/sparkle.key"
+          printf '%s' "$SPARKLE_KEY" > "$KEY"
+          SIGNATURE=$(.build/artifacts/sparkle/Sparkle/bin/sign_update --ed-key-file "$KEY" -p "$DMG")
+          rm "$KEY"
+          {
+            echo "SPARKLE_SIGNATURE=$SIGNATURE"
+            echo "SPARKLE_LENGTH=$(stat -f %z "$DMG")"
+          } >> "$GITHUB_ENV"
       - name: Write release notes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -111,3 +134,26 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" "dist/D-Patch-$VERSION.dmg" \
             --title "D-Patch $VERSION" --notes-file release-notes.md --verify-tag
+      - name: Add the release to the appcast
+        if: env.NOTARIZED == '1'
+        run: |
+          # Sparkle shows the tag's message; its window links to the release page for the rest.
+          NOTES="$RUNNER_TEMP/sparkle-notes.md"
+          if [[ "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" == "tag" ]]; then
+            git tag -l --format='**%(contents:subject)**%0a%0a%(contents:body)' "$GITHUB_REF_NAME" > "$NOTES"
+          else
+            echo "D-Patch $VERSION" > "$NOTES"
+          fi
+          BUILD=$(sed -nE 's/^BUILD_NUMBER="([^"]+)"$/\1/p' build.sh)
+          MIN_MACOS=$(sed -nE 's/^MIN_MACOS="([^"]+)"$/\1/p' build.sh)
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/D-Patch-$VERSION.dmg"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages
+          git worktree add pages FETCH_HEAD
+          python3 -I Scripts/appcast.py pages/appcast.xml "$VERSION" "$BUILD" "$URL" \
+            "$SPARKLE_LENGTH" "$SPARKLE_SIGNATURE" "$NOTES" "$MIN_MACOS"
+          xmllint --noout pages/appcast.xml
+          git -C pages add appcast.xml
+          git -C pages commit -m "Appcast: D-Patch $VERSION"
+          git -C pages push origin HEAD:gh-pages

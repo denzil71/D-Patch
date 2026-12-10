@@ -4,7 +4,6 @@ import SwiftUI
 /// CVE's details.
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
-    @ObservedObject private var updates = UpdateChecker.shared
     @AppStorage("dockBadge") private var dockBadge = true
 
     var body: some View {
@@ -40,21 +39,6 @@ struct ContentView: View {
 
                 PatchButton(count: model.ticked.count) { model.updateTicked() }
             }
-        }
-        .alert(
-            updates.notice?.title ?? "",
-            isPresented: Binding(get: { updates.notice != nil }, set: { if !$0 { updates.notice = nil } }),
-            presenting: updates.notice
-        ) { notice in
-            if let update = notice.update {
-                Button("View Release") { NSWorkspace.shared.open(update.page) }
-                Button("Skip This Version") { updates.skip(update.version) }
-                Button("Later", role: .cancel) {}
-            } else {
-                Button("OK", role: .cancel) {}
-            }
-        } message: { notice in
-            Text(notice.message)
         }
         .sheet(item: $model.patchRequest) { PatchSheet(request: $0) { model.ticked.removeAll() } }
         // The Dock icon shows how many CVEs affect this Mac; it follows every scan, scheduled ones too.

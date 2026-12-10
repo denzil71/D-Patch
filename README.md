@@ -65,7 +65,7 @@ Results are grouped as **Recommended**, **Worth considering**, **For your inform
 **Settings › General** schedules a daily scan at a chosen time through a LaunchAgent (`~/Library/LaunchAgents/com.damonmatthews.dpatch.autoscan.plist`) that runs `D-Patch --scan --notify`. It runs even when the app is closed. It can notify you when a scan finds CVEs the previous scan didn't (**Notify me when a scan finds something new**), and when a CVE that had no fix gets one (**Settings › General › Fixes › Notify me when a fix becomes available**); both are on by default. A scan that finds nothing new stays quiet. Output goes to `~/Library/Application Support/D-Patch/autoscan.log`. The schedule can only be set from a copy of the app that's been moved out of the disk image (e.g. into Applications): macOS runs a quarantined app opened from the disk image or Downloads from a temporary location, and kills scheduled launches of it.
 
 ### Updates
-D-Patch checks GitHub once a day for a newer release and, if there is one, shows a notice with a link to its release page (**View Release**, **Skip This Version** or **Later**). Nothing is downloaded or installed automatically. Turn it off in **Settings › General**, or check any time with **D-Patch › Check for Updates…**. Checks are skipped while demo data is loaded.
+D-Patch updates itself with [Sparkle](https://sparkle-project.org). Once a day it reads its update feed (`https://denzil71.github.io/D-Patch/appcast.xml`) and, if there's a newer version, shows what's new with **Install Update**, **Skip This Version** or **Remind Me Later**. Before installing, it checks that the download is signed with D-Patch's update key and the same Developer ID, then replaces the app and relaunches it. Nothing about your Mac is sent. **Settings › General** turns the daily check off, or has updates download and install by themselves; **D-Patch › Check for Updates…** checks any time. Updates aren't checked while demo data is loaded, and need D-Patch to be in Applications (or another folder you can write to), not run from the disk image. Versions up to 1.4.0 only link to the release page: install 1.5.0 by hand once, and it updates itself from then on.
 
 ### NVD API key
 Without a key the NVD allows 5 requests per 30 seconds. A free key ([request one](https://nvd.nist.gov/developers/request-an-api-key)) entered in **Settings › CVE Databases** raises that to 50.
@@ -77,7 +77,7 @@ Without a key the NVD allows 5 requests per 30 seconds. A free key ([request one
 - **macOS 14 or later on a Mac with Apple silicon.** D-Patch is built for Apple silicon only; Intel Macs aren't supported.
 - **Xcode**, free from the Mac App Store. The Command Line Tools alone aren't enough: the HighlightSwift package used for the Patch sheet's script highlighting needs SwiftUI macro plugins (`@Entry`, `#Preview`) that only Xcode includes. When Xcode asks which platforms to install, **macOS** is all you need. It takes about 10–12 GB once installed, and the install needs more free space than that while it unpacks.
 
-You don't need an Apple Developer account, because the app is signed ad hoc. You don't need Homebrew to build either. The first build downloads HighlightSwift and SwiftTerm (the terminal in the Update sheet; it needs Xcode 26 or later) from GitHub, so it needs an internet connection.
+You don't need an Apple Developer account, because the app is signed ad hoc. You don't need Homebrew to build either. The first build downloads HighlightSwift, SwiftTerm (the terminal in the Update sheet; it needs Xcode 26 or later) and Sparkle from GitHub, so it needs an internet connection.
 
 After installing Xcode, make it the active toolchain and accept its licence (both ask for your password), then let it finish setting up:
 
@@ -158,6 +158,9 @@ Releases are signed ad hoc until the repository has these Actions secrets, then 
 - `DEVELOPER_ID_P12` — the Developer ID Application certificate with its private key, exported from Keychain Access as a .p12 and base64-encoded (`base64 -i cert.p12 | pbcopy`)
 - `DEVELOPER_ID_P12_PASSWORD` — the password set when exporting it
 - `NOTARY_KEY_P8`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` — an App Store Connect API key (Users and Access › Integrations › Team Keys, Developer access): the .p8 file's contents, its key ID and the issuer ID
+- `SPARKLE_ED_PRIVATE_KEY` — the private key that signs updates for Sparkle, exported from the Keychain with `.build/artifacts/sparkle/Sparkle/bin/generate_keys --account dpatch -x <file>`. Its public key is `SUPublicEDKey` in `build.sh`. Keep a backup: without it, installed copies can't be sent updates
+
+A notarized release is then signed for Sparkle and added to the appcast, `appcast.xml` on the `gh-pages` branch (served by GitHub Pages), by `Scripts/appcast.py`. The appcast entry shows the tag's message.
 
 ### Running without the window
 
@@ -192,7 +195,7 @@ D-Patch is licensed under the [PolyForm Small Business License 1.0.0](LICENSE). 
 - **Free** for personal, non-commercial use, and for any organisation with fewer than 100 employees and contractors and under US$1 million in revenue last year (adjusted for inflation since 2019).
 - **Larger organisations** need a commercial licence. Open an [issue](https://github.com/denzil71/D-Patch/issues) or contact the author.
 
-This is a source-available licence, not an open-source one. The full terms are in [LICENSE](LICENSE). D-Patch includes open-source code ([SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), [HighlightSwift](https://github.com/appstefan/HighlightSwift) and [highlight.js](https://github.com/highlightjs/highlight.js)) under their own licences, which are in the app at `Contents/Resources/ThirdPartyNotices.txt`.
+This is a source-available licence, not an open-source one. The full terms are in [LICENSE](LICENSE). D-Patch includes open-source code ([Sparkle](https://github.com/sparkle-project/Sparkle), [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), [HighlightSwift](https://github.com/appstefan/HighlightSwift) and [highlight.js](https://github.com/highlightjs/highlight.js)) under their own licences, which are in the app at `Contents/Resources/ThirdPartyNotices.txt`.
 
 ### Use at your own risk
 

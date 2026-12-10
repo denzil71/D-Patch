@@ -123,18 +123,15 @@ enum Prefs {
                 forKey: "cveSources")
         }
     }
-    /// Check GitHub for a newer release once a day.
-    static var checkForUpdates: Bool {
-        get { d.object(forKey: "checkForUpdates") as? Bool ?? true }
-        set { d.set(newValue, forKey: "checkForUpdates") }
-    }
-    static var lastUpdateCheck: Date? {
-        get { d.object(forKey: "lastUpdateCheck") as? Date }
-        set { d.set(newValue, forKey: "lastUpdateCheck") }
-    }
-    /// A release the user chose to skip; automatic checks don't offer it again.
-    static var skippedUpdateVersion: String? {
-        get { d.string(forKey: "skippedUpdateVersion") }
-        set { d.set(newValue, forKey: "skippedUpdateVersion") }
+    /// The automatic-check setting from before Sparkle (1.4.0 and earlier), until it's carried over.
+    /// Clearing it also removes the old check's other keys.
+    static var legacyCheckForUpdates: Bool? {
+        get { d.object(forKey: "checkForUpdates") as? Bool }
+        set {
+            d.set(newValue, forKey: "checkForUpdates")
+            if newValue == nil {
+                for key in ["lastUpdateCheck", "skippedUpdateVersion"] { d.removeObject(forKey: key) }
+            }
+        }
     }
 }
