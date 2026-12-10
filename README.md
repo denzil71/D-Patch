@@ -192,7 +192,7 @@ D-Patch is licensed under the [PolyForm Small Business License 1.0.0](LICENSE). 
 - **Free** for personal, non-commercial use, and for any organisation with fewer than 100 employees and contractors and under US$1 million in revenue last year (adjusted for inflation since 2019).
 - **Larger organisations** need a commercial licence. Open an [issue](https://github.com/denzil71/D-Patch/issues) or contact the author.
 
-This is a source-available licence, not an open-source one. The full terms are in [LICENSE](LICENSE).
+This is a source-available licence, not an open-source one. The full terms are in [LICENSE](LICENSE). D-Patch includes open-source code ([SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), [HighlightSwift](https://github.com/appstefan/HighlightSwift) and [highlight.js](https://github.com/highlightjs/highlight.js)) under their own licences, which are in the app at `Contents/Resources/ThirdPartyNotices.txt`.
 
 ### Use at your own risk
 

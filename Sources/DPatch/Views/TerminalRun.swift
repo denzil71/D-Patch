@@ -68,8 +68,10 @@ final class TerminalRun: NSObject, ObservableObject, LocalProcessTerminalViewDel
         var env = Terminal.getEnvironmentVariables(termName: "xterm-256color")
         let inherited = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         env.append("PATH=/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:\(inherited)")
-        // Homebrew otherwise pauses on "Press RETURN" hints and auto-updates mid-run.
+        // Keeps Homebrew's hints out of the output, and stops each brew command updating Homebrew
+        // again: the script runs `brew update` once at the start.
         env.append("HOMEBREW_NO_ENV_HINTS=1")
+        env.append("HOMEBREW_NO_AUTO_UPDATE=1")
         phase = .running
         view.startProcess(
             executable: "/bin/bash", args: [script.path], environment: env,
@@ -97,13 +99,28 @@ final class TerminalRun: NSObject, ObservableObject, LocalProcessTerminalViewDel
         }
     }
 
-    /// Everything the terminal printed, for saving as a log.
-    /// Trailing spaces (the terminal pads each row) and blank rows at the end are dropped.
+    /// Everything the terminal printed, for saving as a log and reading the script's failures.
+    /// Rows the terminal soft-wrapped are joined back into one line, so a long `!! failed:` command
+    /// comes through whole. Trailing spaces and blank rows at the end are dropped.
     var transcript: String {
-        let raw = String(decoding: view.getBufferAsData(kind: .normal, encoding: .utf8), as: UTF8.self)
-        var lines = raw.components(separatedBy: "\n").map { line in
-            String(line.reversed().drop { $0 == " " }.reversed())
+        guard let snapshot = view.terminalContentSnapshot(region: .all, buffer: .normal) else { return "\n" }
+        return Self.joinWrapped(snapshot.rows.map { ($0.text, $0.isWrapped) }, cols: snapshot.dimensions.cols)
+    }
+
+    /// Joins terminal rows into lines: a row marked as wrapped continues the one before it.
+    /// Row text is right-trimmed, so spaces that filled the end of a wrapped row are put back.
+    static func joinWrapped(_ rows: [(text: String, wrapped: Bool)], cols: Int) -> String {
+        var lines: [String] = []
+        var previousRow = ""
+        for row in rows {
+            if row.wrapped, let last = lines.popLast() {
+                lines.append(last + String(repeating: " ", count: max(0, cols - previousRow.count)) + row.text)
+            } else {
+                lines.append(row.text)
+            }
+            previousRow = row.text
         }
+        lines = lines.map { String($0.reversed().drop { $0 == " " }.reversed()) }
         while lines.last?.isEmpty == true { lines.removeLast() }
         return lines.joined(separator: "\n") + "\n"
     }

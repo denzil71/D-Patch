@@ -76,8 +76,22 @@ import Testing
     }
 }
 
-/// Quitting asks first while a run is going, then stops it before D-Patch quits.
-@MainActor @Suite struct TerminalRunQuitTests {
+/// The terminal soft-wraps long lines; the transcript must join them back, or a long failed
+/// command is listed cut short and the saved log breaks lines part way through.
+@MainActor @Suite struct TerminalTranscriptTests {
+    @Test func joinsWrappedRows() {
+        let rows: [(text: String, wrapped: Bool)] = [
+            ("==> brew upgrade", false), ("!! failed: sudo softwareupdate", false), ("-i macOS", true), ("", false),
+        ]
+        #expect(
+            TerminalRun.joinWrapped(rows, cols: 31)
+                == "==> brew upgrade\n!! failed: sudo softwareupdate -i macOS\n")
+    }
+}
+
+/// Runs real scripts in the terminal. Serialized, because quitting stops every run in progress.
+@MainActor @Suite(.serialized) struct TerminalRunProcessTests {
+    /// Quitting asks first while a run is going, then stops it before D-Patch quits.
     @Test func stopAllEndsRunningScripts() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -98,5 +112,22 @@ import Testing
         #expect(run.stopRequested)
         if case .finished = run.phase {} else { Issue.record("Expected the run to finish, got \(run.phase)") }
         #expect(Date().timeIntervalSince(started) < 5)
+    }
+
+    /// A failed command longer than the terminal is wide is listed whole.
+    @Test func longFailedCommandComesThroughWhole() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let command = "brew upgrade " + (1...40).map { "package-\($0)" }.joined(separator: " ")
+        let script = dir.appendingPathComponent("fail.sh")
+        try "echo \"!! failed: \(command)\"\nexit 1\n".write(to: script, atomically: true, encoding: .utf8)
+
+        let run = TerminalRun()
+        run.start(script: script)
+        let deadline = Date().addingTimeInterval(10)
+        while run.isRunning, Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(run.phase == .finished(1))
+        #expect(PatchSheet.failures(in: run.transcript) == [command])
     }
 }
