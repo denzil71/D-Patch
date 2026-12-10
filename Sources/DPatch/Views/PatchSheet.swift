@@ -271,85 +271,6 @@ struct PatchSheet: View {
         }
     }
 
-    // MARK: Running
-
-    /// The script's live output. Click in it to type: Homebrew may ask y/N questions and Apple
-    /// updates ask for an administrator password.
-    private var terminalPane: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TerminalRunView(run: run)
-                .padding(8)
-                .background(Color(nsColor: .textBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(.separator))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if case .finished(let code) = run.phase {
-                RunOutcome(
-                    exitCode: code, stopped: run.stopRequested, failures: failedCommands,
-                    demo: isDemo, rescan: rescan, rescanState: rescanState, targeted: targeted)
-            }
-        }
-    }
-
-    /// Scans again and reports here; the main window reloads from the saved results.
-    private func startRescan() {
-        guard case .notStarted = rescanState else { return }
-        rescanState = .scanning("Starting scan…")
-        Task { @MainActor in
-            do {
-                let result = try await Scanner.run { msg in
-                    Task { @MainActor in
-                        if case .scanning = rescanState { rescanState = .scanning(msg) }
-                    }
-                }
-                rescanState = .done(result)
-            } catch {
-                rescanState = .failed(error.localizedDescription)
-            }
-        }
-    }
-
-    /// The commands the script reported as failed ("!! failed: …" lines), in order.
-    static func failures(in transcript: String) -> [String] {
-        transcript.split(whereSeparator: \.isNewline).compactMap { line in
-            let prefix = "!! failed: "
-            return line.hasPrefix(prefix) ? String(line.dropFirst(prefix.count)) : nil
-        }
-    }
-
-    private var headerTitle: String {
-        switch run.phase {
-        case .idle: return launched == nil ? Self.title(fixes.count) : "Updating"
-        case .running: return "Updating"
-        case .finished(let code):
-            if run.stopRequested { return "Updates stopped" }
-            return code == 0 ? "Updates finished" : "Updates finished with problems"
-        case .failedToStart: return "Could not start the updates"
-        }
-    }
-
-    private var headerIcon: (name: String, color: Color) {
-        switch run.phase {
-        case .idle, .running: return ("arrow.up.circle", .accentColor)
-        case .finished(let code):
-            if run.stopRequested { return ("stop.circle", .secondary) }
-            return code == 0 ? ("checkmark.circle", .green) : ("exclamationmark.triangle", .orange)
-        case .failedToStart: return ("xmark.octagon", .red)
-        }
-    }
-
-    private var runSubtitle: String {
-        switch run.phase {
-        case .idle, .running:
-            return "Answer any questions or password prompts in the terminal below."
-        case .finished:
-            if run.stopRequested { return "Run the remaining updates again when you're ready." }
-            return isDemo ? "This was a simulation: nothing was installed." : "The output is below."
-        case .failedToStart(let why):
-            return why
-        }
-    }
-
     private var footer: some View {
         HStack {
             if launched == nil {
@@ -435,6 +356,105 @@ struct PatchSheet: View {
         onLaunched()
     }
 
+    private func save() {
+        let panel = NSSavePanel()
+        let df = DateFormatter()
+        df.dateFormat = "yyyyMMdd-HHmm"
+        panel.nameFieldStringValue = "d-patch-\(df.string(from: Date())).sh"
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        panel.allowedContentTypes = [UTType(filenameExtension: "sh") ?? .shellScript]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try ScriptGenerator.script(for: selected).write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            savedTo = url
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+}
+
+// MARK: - Running
+
+/// The run: the terminal, its outcome and the rescan. Kept apart from the confirm step above.
+extension PatchSheet {
+    /// The script's live output. Click in it to type: Homebrew may ask y/N questions and Apple
+    /// updates ask for an administrator password.
+    private var terminalPane: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TerminalRunView(run: run)
+                .padding(8)
+                .background(Color(nsColor: .textBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(.separator))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if case .finished(let code) = run.phase {
+                RunOutcome(
+                    exitCode: code, stopped: run.stopRequested, failures: failedCommands,
+                    demo: isDemo, rescan: rescan, rescanState: rescanState, targeted: targeted)
+            }
+        }
+    }
+
+    /// Scans again and reports here; the main window reloads from the saved results.
+    private func startRescan() {
+        guard case .notStarted = rescanState else { return }
+        rescanState = .scanning("Starting scan…")
+        Task { @MainActor in
+            do {
+                let result = try await Scanner.run { msg in
+                    Task { @MainActor in
+                        if case .scanning = rescanState { rescanState = .scanning(msg) }
+                    }
+                }
+                rescanState = .done(result)
+            } catch {
+                rescanState = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    /// The commands the script reported as failed ("!! failed: …" lines), in order.
+    static func failures(in transcript: String) -> [String] {
+        transcript.split(whereSeparator: \.isNewline).compactMap { line in
+            let prefix = "!! failed: "
+            return line.hasPrefix(prefix) ? String(line.dropFirst(prefix.count)) : nil
+        }
+    }
+
+    private var headerTitle: String {
+        switch run.phase {
+        case .idle: return launched == nil ? Self.title(fixes.count) : "Updating"
+        case .running: return "Updating"
+        case .finished(let code):
+            if run.stopRequested { return "Updates stopped" }
+            return code == 0 ? "Updates finished" : "Updates finished with problems"
+        case .failedToStart: return "Could not start the updates"
+        }
+    }
+
+    private var headerIcon: (name: String, color: Color) {
+        switch run.phase {
+        case .idle, .running: return ("arrow.up.circle", .accentColor)
+        case .finished(let code):
+            if run.stopRequested { return ("stop.circle", .secondary) }
+            return code == 0 ? ("checkmark.circle", .green) : ("exclamationmark.triangle", .orange)
+        case .failedToStart: return ("xmark.octagon", .red)
+        }
+    }
+
+    private var runSubtitle: String {
+        switch run.phase {
+        case .idle, .running:
+            return "Answer any questions or password prompts in the terminal below."
+        case .finished:
+            if run.stopRequested { return "Run the remaining updates again when you're ready." }
+            return isDemo ? "This was a simulation: nothing was installed." : "The output is below."
+        case .failedToStart(let why):
+            return why
+        }
+    }
+
     /// What runs in place of the dummy fixes when D-Patch shows demo data: the same shape of
     /// output as a real run (a progress bar redrawn with \r, a y/N question), with no changes made.
     static func simulation(of fixes: [Fix]) -> String {
@@ -467,23 +487,6 @@ struct PatchSheet: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try run.transcript.write(to: url, atomically: true, encoding: .utf8)
-        } catch {
-            NSAlert(error: error).runModal()
-        }
-    }
-
-    private func save() {
-        let panel = NSSavePanel()
-        let df = DateFormatter()
-        df.dateFormat = "yyyyMMdd-HHmm"
-        panel.nameFieldStringValue = "d-patch-\(df.string(from: Date())).sh"
-        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-        panel.allowedContentTypes = [UTType(filenameExtension: "sh") ?? .shellScript]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try ScriptGenerator.script(for: selected).write(to: url, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-            savedTo = url
         } catch {
             NSAlert(error: error).runModal()
         }
