@@ -12,8 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.4.0"
-BUILD_NUMBER="27"
+VERSION="1.5.0"
+BUILD_NUMBER="28"
 MIN_MACOS="14.0"
 APP="build/D-Patch.app"
 
@@ -98,6 +98,8 @@ SDK_VERSION="$(
         || xcrun --show-sdk-version
 )"
 LINK_FLAGS=(-Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS" -Xlinker "$SDK_VERSION")
+# Sparkle.framework is embedded in Contents/Frameworks.
+LINK_FLAGS+=(-Xlinker -rpath -Xlinker @executable_path/../Frameworks)
 
 # One build for arm64 (the package's platforms declare macOS 14).
 swift build "${BUILD_ARGS[@]}" "${LINK_FLAGS[@]}"
@@ -106,6 +108,9 @@ BIN_DIR="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)"
 SIGNED="$WORK/D-Patch.app"
 mkdir -p "$SIGNED/Contents/MacOS" "$SIGNED/Contents/Resources"
 cp "$BIN_DIR/DPatch" "$SIGNED/Contents/MacOS/DPatch"
+# Sparkle, which installs D-Patch updates. ditto keeps the framework's Versions symlinks.
+mkdir -p "$SIGNED/Contents/Frameworks"
+ditto --noextattr --norsrc "$BIN_DIR/Sparkle.framework" "$SIGNED/Contents/Frameworks/Sparkle.framework"
 
 ICONSET="$WORK/AppIcon.iconset"
 swift Scripts/make-icon.swift "$ICONSET"
@@ -115,6 +120,7 @@ cp LICENSE "$SIGNED/Contents/Resources/LICENSE.txt"
 NOTICES="$SIGNED/Contents/Resources/ThirdPartyNotices.txt"
 echo "D-Patch includes the following open-source software." > "$NOTICES"
 for ENTRY in \
+    "Sparkle|https://github.com/sparkle-project/Sparkle|.build/artifacts/sparkle/Sparkle/LICENSE" \
     "SwiftTerm|https://github.com/migueldeicaza/SwiftTerm|.build/checkouts/SwiftTerm/LICENSE" \
     "HighlightSwift|https://github.com/appstefan/HighlightSwift|.build/checkouts/HighlightSwift/LICENSE.md" \
     "highlight.js|https://github.com/highlightjs/highlight.js|.build/checkouts/HighlightSwift/Sources/HighlightSwift/HighlightJS/LICENSE.md"; do
@@ -179,16 +185,34 @@ cat > "$SIGNED/Contents/Info.plist" <<PLIST
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>SUFeedURL</key><string>https://denzil71.github.io/D-Patch/appcast.xml</string>
+    <key>SUPublicEDKey</key><string>/k9n65J9IjZ1x1FsQ/dfRB1a99JmYdFAf83c29JHH6w=</string>
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUEnableSystemProfiling</key><false/>
 </dict>
 </plist>
 PLIST
 
+# Signs inside out, as Sparkle documents for an app that isn't sandboxed: its helpers, then the
+# framework, then the app. (--deep would re-sign the helpers without the Downloader's entitlements.)
+SPARKLE="$SIGNED/Contents/Frameworks/Sparkle.framework"
+sign_sparkle() {
+    local args=("$@")
+    codesign "${args[@]}" "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
+    codesign "${args[@]}" --preserve-metadata=entitlements "$SPARKLE/Versions/B/XPCServices/Downloader.xpc"
+    codesign "${args[@]}" "$SPARKLE/Versions/B/Autoupdate"
+    codesign "${args[@]}" "$SPARKLE/Versions/B/Updater.app"
+    codesign "${args[@]}" "$SPARKLE"
+}
+
 if [[ "$SIGN_IDENTITY" == "-" ]]; then
+    sign_sparkle --force --sign -
     codesign --force --sign - "$SIGNED"
 else
     # The hardened runtime and a secure timestamp are required for notarization. The app needs no
     # entitlements: osascript only posts notifications, Terminal is opened through Launch Services
     # and JavaScriptCore runs without JIT.
+    sign_sparkle --force --options runtime --timestamp --sign "$SIGN_IDENTITY"
     codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$SIGNED"
     codesign --verify --strict --deep "$SIGNED"
     if (( DMG )) && (( ${#NOTARY_ARGS[@]} )); then

@@ -22,9 +22,15 @@ private struct GeneralSettings: View {
     @AppStorage("severities") private var severitiesRaw = "CRITICAL,HIGH"
     @AppStorage("showUnfixed") private var showUnfixed = true
     @AppStorage("dockBadge") private var dockBadge = true
-    @AppStorage("checkForUpdates") private var checkForUpdates = true
     @ObservedObject private var updates = UpdateChecker.shared
     @State private var scheduleError: String?
+
+    private var updateStatus: String {
+        guard let version = UpdateChecker.currentVersion else { return "This is a development build." }
+        guard updates.isAvailable else { return "You have D-Patch \(version)." }
+        guard let last = updates.lastCheck else { return "You have D-Patch \(version). Not checked yet." }
+        return "You have D-Patch \(version). Last checked \(last.formatted(.relative(presentation: .named)))."
+    }
 
     private var selectedSeverities: Set<Severity> {
         Set(severitiesRaw.split(separator: ",").compactMap { Severity(rawValue: String($0)) })
@@ -116,20 +122,21 @@ private struct GeneralSettings: View {
             }
 
             Section {
-                Toggle("Check for D-Patch updates automatically", isOn: $checkForUpdates)
+                Toggle("Check for D-Patch updates automatically", isOn: $updates.automaticallyChecks)
+                    .disabled(!updates.isAvailable)
+                Toggle("Download and install updates automatically", isOn: $updates.automaticallyDownloads)
+                    .disabled(!updates.isAvailable || !updates.automaticallyChecks)
                 HStack {
-                    Text(updates.status ?? "You have D-Patch \(UpdateChecker.currentVersion ?? "(development build)").")
-                        .foregroundStyle(.secondary)
+                    Text(updateStatus).foregroundStyle(.secondary)
                     Spacer()
-                    if updates.isChecking { ProgressView().controlSize(.small) }
-                    Button("Check Now") { Task { await updates.check(userInitiated: true) } }
-                        .disabled(updates.isChecking)
+                    Button("Check Now") { updates.check() }
+                        .disabled(!updates.canCheck)
                 }
             } header: {
                 Text("D-Patch updates")
             } footer: {
                 Footnote(
-                    "Once a day, D-Patch asks GitHub for the latest release and, if it's newer, shows a notice with a link to it. Nothing is downloaded or installed for you."
+                    "Once a day, D-Patch checks GitHub for a newer version and offers to install it. Updates are signed, and D-Patch checks the signature before installing. Nothing about this Mac is sent."
                 )
             }
         }
