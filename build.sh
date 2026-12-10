@@ -12,8 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.3.3"
-BUILD_NUMBER="26"
+VERSION="1.4.0"
+BUILD_NUMBER="27"
 MIN_MACOS="14.0"
 APP="build/D-Patch.app"
 
@@ -111,6 +111,22 @@ ICONSET="$WORK/AppIcon.iconset"
 swift Scripts/make-icon.swift "$ICONSET"
 iconutil -c icns "$ICONSET" -o "$SIGNED/Contents/Resources/AppIcon.icns"
 cp LICENSE "$SIGNED/Contents/Resources/LICENSE.txt"
+# The licences of the open-source code built into the app, which they ask to be shipped with it.
+NOTICES="$SIGNED/Contents/Resources/ThirdPartyNotices.txt"
+echo "D-Patch includes the following open-source software." > "$NOTICES"
+for ENTRY in \
+    "SwiftTerm|https://github.com/migueldeicaza/SwiftTerm|.build/checkouts/SwiftTerm/LICENSE" \
+    "HighlightSwift|https://github.com/appstefan/HighlightSwift|.build/checkouts/HighlightSwift/LICENSE.md" \
+    "highlight.js|https://github.com/highlightjs/highlight.js|.build/checkouts/HighlightSwift/Sources/HighlightSwift/HighlightJS/LICENSE.md"; do
+    IFS='|' read -r NAME URL FILE <<< "$ENTRY"
+    if [ ! -s "$FILE" ]; then
+        report_failure "licence file missing: $FILE"
+        echo "Licence file missing: $FILE" >&2
+        exit 1
+    fi
+    printf '\n\n==== %s (%s) ====\n\n' "$NAME" "$URL" >> "$NOTICES"
+    cat "$FILE" >> "$NOTICES"
+done
 
 # SwiftPM dependency resource bundles (e.g. HighlightSwift's highlight.js) sit next to the built
 # products and Bundle.module finds them in the app's Contents/Resources. Verify that every bundle
