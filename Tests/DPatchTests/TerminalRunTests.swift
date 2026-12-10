@@ -75,3 +75,28 @@ import Testing
             s.text == "Rescan: 1 of 2 targeted CVEs fixed. Still open: CVE-2. 2 fixable CVEs remain on this Mac.")
     }
 }
+
+/// Quitting asks first while a run is going, then stops it before D-Patch quits.
+@MainActor @Suite struct TerminalRunQuitTests {
+    @Test func stopAllEndsRunningScripts() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let script = dir.appendingPathComponent("long.sh")
+        try "sleep 30\n".write(to: script, atomically: true, encoding: .utf8)
+
+        let run = TerminalRun()
+        #expect(!TerminalRun.anyRunning)
+        run.start(script: script)
+        #expect(TerminalRun.anyRunning)
+
+        let started = Date()
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            TerminalRun.stopAll { done.resume() }
+        }
+        #expect(!TerminalRun.anyRunning)
+        #expect(run.stopRequested)
+        if case .finished = run.phase {} else { Issue.record("Expected the run to finish, got \(run.phase)") }
+        #expect(Date().timeIntervalSince(started) < 5)
+    }
+}

@@ -14,7 +14,15 @@ final class TerminalRun: NSObject, ObservableObject, LocalProcessTerminalViewDel
         case failedToStart(String)
     }
 
-    @Published private(set) var phase: Phase = .idle
+    @Published private(set) var phase: Phase = .idle {
+        didSet {
+            if phase == .running {
+                Self.running[ObjectIdentifier(self)] = self
+            } else {
+                Self.running[ObjectIdentifier(self)] = nil
+            }
+        }
+    }
     /// True once the user asked to stop, so the result reads "Stopped" rather than as a failure.
     @Published private(set) var stopRequested = false
 
@@ -32,6 +40,26 @@ final class TerminalRun: NSObject, ObservableObject, LocalProcessTerminalViewDel
     }
 
     var isRunning: Bool { phase == .running }
+
+    /// The runs whose script is still going, so quitting D-Patch can stop them first: quitting
+    /// closes the terminal, which ends the script and whatever it was installing part way through.
+    private static var running: [ObjectIdentifier: TerminalRun] = [:]
+
+    static var anyRunning: Bool { !running.isEmpty }
+
+    /// Stops every run, then calls `done` once they have all ended, or after `timeout` if one won't.
+    static func stopAll(timeout: TimeInterval = 5, then done: @escaping @MainActor () -> Void) {
+        for run in running.values { run.stop() }
+        let deadline = Date().addingTimeInterval(timeout)
+        func check() {
+            if running.isEmpty || Date() >= deadline {
+                done()
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { check() } }
+            }
+        }
+        check()
+    }
 
     /// Runs `script` with bash. A GUI app inherits launchd's minimal PATH, so the usual Homebrew
     /// locations are put first; Homebrew and sudo need nothing else from a login shell.

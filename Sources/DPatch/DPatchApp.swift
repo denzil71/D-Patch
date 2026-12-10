@@ -44,6 +44,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// Updates run inside D-Patch, so quitting mid-run would end them part way through (a
+    /// half-finished `brew upgrade` can leave a package broken). Ask first, and stop them cleanly.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated {
+            guard TerminalRun.anyRunning else { return .terminateNow }
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Updates are still running"
+            alert.informativeText =
+                "Quitting D-Patch stops them, and an update that is halfway through may be left incomplete. "
+                + "You can run it again later."
+            alert.addButton(withTitle: "Keep Running")
+            let quit = alert.addButton(withTitle: "Stop Updates and Quit")
+            quit.hasDestructiveAction = true
+            guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
+            // Still running? The user may have stopped it while the alert was up.
+            guard TerminalRun.anyRunning else { return .terminateNow }
+            TerminalRun.stopAll { NSApp.reply(toApplicationShouldTerminate: true) }
+            return .terminateLater
+        }
+    }
 }
 
 struct DPatchApp: App {
