@@ -545,8 +545,8 @@ struct RunOutcome: View {
                         .font(.system(.callout, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                        // Wrapped, not truncated: the transcript now keeps a long command whole.
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.leading, 26)
                 }
             }
