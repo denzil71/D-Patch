@@ -184,3 +184,16 @@ Scripts/demo.sh
 ```
 
 It builds the app if needed, writes dummy CVEs and software to `build/demo`, scans them and opens D-Patch. Use `--scan-only` to stop before opening the app, or `--build` to rebuild first. The app reads the fixtures from `--fixtures` (or `DPATCH_FIXTURES`) and keeps its results under `--home` (or `DPATCH_HOME`). Without a home, demo data uses `~/Library/Application Support/D-Patch/Demo`, so it never replaces your real scan results. **Update** is disabled in the Update sheet while demo data is loaded. The security audit uses built-in made-up answers in demo mode, covering every check, so it reads nothing from your Mac.
+
+## Licence
+
+D-Patch is licensed under the [PolyForm Small Business License 1.0.0](LICENSE). In short:
+
+- **Free** for personal use, for non-profits, schools and public bodies, and for businesses with fewer than 100 people and under US$1 million in annual revenue (adjusted for inflation since 2019).
+- **Larger companies** need a commercial licence. Open an [issue](https://github.com/denzil71/D-Patch/issues) or contact the author.
+
+This is a source-available licence, not an open-source one. The full terms are in [LICENSE](LICENSE).
+
+### Use at your own risk
+
+D-Patch reports what it finds and, when you ask it to, runs updates with administrator rights (`sudo`). Updates can change or break other software, and a scan or audit can miss a vulnerability or report one that doesn't apply. Check what it's about to do, and keep a backup. D-Patch comes as is, without any warranty, and the authors aren't liable for any damage or loss from using it (see "No Liability" in [LICENSE](LICENSE)).
