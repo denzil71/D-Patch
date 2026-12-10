@@ -193,7 +193,7 @@ private struct ReadyToUpdate: View {
                 Divider()
                 HStack(spacing: 12) {
                     Text(
-                        "Updates run in your terminal app, so you can follow them and answer password prompts."
+                        "Updates run in a terminal inside D-Patch, so you can follow them and answer password prompts."
                             + (rescan ? " D-Patch scans again when they finish." : "")
                     )
                     .font(.caption)
