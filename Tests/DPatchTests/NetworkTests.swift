@@ -186,16 +186,12 @@ final class MemoryKeyStore: KeyStore {
         let typed = NetworkKeys.fingerprint(adminKey.publicKey).lowercased().replacingOccurrences(of: "-", with: " ")
         let outcome = try await Pairing.join(
             endpoint, typedFingerprint: typed, name: "Kitchen iMac", macKey: NetworkKeys.PrivateKey())
-        #expect(
-            outcome
-                == .accepted(
-                    NetworkPeer(name: "Office", publicKey: adminKey.publicKey.rawRepresentation, addedAt: Date()))
-                || {
-                    if case .accepted(let peer) = outcome {
-                        return peer.publicKey == adminKey.publicKey.rawRepresentation && peer.name == "Office"
-                    }
-                    return false
-                }())
+        guard case .accepted(let peer) = outcome else {
+            Issue.record("Expected to be accepted, got \(outcome)")
+            return
+        }
+        #expect(peer.name == "Office")
+        #expect(peer.publicKey == adminKey.publicKey.rawRepresentation)
     }
 
     @Test func refusesTheWrongFingerprintWithoutSendingItsKey() async throws {
