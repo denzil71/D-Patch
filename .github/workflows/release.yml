@@ -2,13 +2,16 @@
 # The tag must match VERSION in build.sh. Release notes are the annotated tag's message (if any),
 # then GitHub's generated list of changes, then the install instructions (.github/release-footer.md,
 # or release-footer-notarized.md once the Developer ID secrets are set).
+# A beta tag such as v1.6.0-beta.1 (for VERSION="1.6.0") is published as a GitHub pre-release with
+# D-Patch-1.6.0-beta.1.dmg, and isn't added to the appcast, so only people given the link get it.
+# Bump BUILD_NUMBER before the final release, so Sparkle offers it to beta testers.
 # Notarized releases are also added to the Sparkle appcast on the gh-pages branch
 # (https://denzil71.github.io/D-Patch/appcast.xml), which installed copies check for updates.
 name: Release
 
 on:
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+"]
 
 permissions:
   contents: write
@@ -27,11 +30,18 @@ jobs:
       - name: Check the tag matches build.sh
         run: |
           VERSION=$(sed -nE 's/^VERSION="([^"]+)"$/\1/p' build.sh)
-          if [[ "v$VERSION" != "$GITHUB_REF_NAME" ]]; then
+          RELEASE_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "${RELEASE_VERSION%%-*}" != "$VERSION" ]]; then
             echo "::error::Tag $GITHUB_REF_NAME doesn't match VERSION=\"$VERSION\" in build.sh. Bump VERSION (and BUILD_NUMBER) first."
             exit 1
           fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          PRERELEASE=0
+          [[ "$RELEASE_VERSION" == *-beta.* ]] && PRERELEASE=1
+          {
+            echo "VERSION=$VERSION"
+            echo "RELEASE_VERSION=$RELEASE_VERSION"
+            echo "PRERELEASE=$PRERELEASE"
+          } >> "$GITHUB_ENV"
       - name: Test
         run: ./test.sh
       - name: Set up Developer ID signing
@@ -88,11 +98,14 @@ jobs:
             xcrun stapler validate build/D-Patch.app
             xcrun stapler validate "dist/D-Patch-$VERSION.dmg"
           fi
+      - name: Name a beta's disk image after its tag
+        if: env.PRERELEASE == '1'
+        run: mv "dist/D-Patch-$VERSION.dmg" "dist/D-Patch-$RELEASE_VERSION.dmg"
       - name: Sign the update for Sparkle
         # D-Patch checks this EdDSA signature against SUPublicEDKey in its Info.plist before
         # installing an update. SPARKLE_ED_PRIVATE_KEY is the private key exported with
         # `generate_keys --account dpatch -x <file>`.
-        if: env.NOTARIZED == '1'
+        if: env.NOTARIZED == '1' && env.PRERELEASE != '1'
         env:
           SPARKLE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
         run: |
@@ -113,9 +126,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          DMG="dist/D-Patch-$VERSION.dmg"
+          DMG="dist/D-Patch-$RELEASE_VERSION.dmg"
           SHA=$(shasum -a 256 "$DMG" | cut -d' ' -f1)
           {
+            if [[ "$PRERELEASE" == 1 ]]; then
+              echo "> **Beta, for testing.** Installed copies of D-Patch aren't offered this version. Please report problems in an issue."
+              echo
+            fi
             if [[ "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" == "tag" ]]; then
               git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "$GITHUB_REF_NAME"
               echo
@@ -125,17 +142,19 @@ jobs:
             echo
             FOOTER=.github/release-footer.md
             [[ "${NOTARIZED:-}" == 1 ]] && FOOTER=.github/release-footer-notarized.md
-            sed -e "s/{{VERSION}}/$VERSION/g" -e "s/{{SHA256}}/$SHA/g" "$FOOTER"
+            sed -e "s/{{VERSION}}/$RELEASE_VERSION/g" -e "s/{{SHA256}}/$SHA/g" "$FOOTER"
           } > release-notes.md
           cat release-notes.md
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "dist/D-Patch-$VERSION.dmg" \
-            --title "D-Patch $VERSION" --notes-file release-notes.md --verify-tag
+          PRE=()
+          [[ "$PRERELEASE" == 1 ]] && PRE=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" "dist/D-Patch-$RELEASE_VERSION.dmg" "${PRE[@]}" \
+            --title "D-Patch $RELEASE_VERSION" --notes-file release-notes.md --verify-tag
       - name: Add the release to the appcast
-        if: env.NOTARIZED == '1'
+        if: env.NOTARIZED == '1' && env.PRERELEASE != '1'
         run: |
           # Sparkle shows the tag's message; its window links to the release page for the rest.
           NOTES="$RUNNER_TEMP/sparkle-notes.md"

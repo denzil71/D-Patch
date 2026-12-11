@@ -161,7 +161,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the format check, lint, tests a
    git push origin v0.4.2
    ```
 
-GitHub Actions (`.github/workflows/release.yml`) then checks the tag matches `VERSION` in `build.sh`, runs the tests, builds the DMG and publishes the release. Its notes are the tag's message, GitHub's list of merged pull requests, then the install instructions from `.github/release-footer.md` with the DMG's SHA-256. Only tags of the form `vX.Y.Z` trigger a release.
+GitHub Actions (`.github/workflows/release.yml`) then checks the tag matches `VERSION` in `build.sh`, runs the tests, builds the DMG and publishes the release. Its notes are the tag's message, GitHub's list of merged pull requests, then the install instructions from `.github/release-footer.md` with the DMG's SHA-256. Only tags of the form `vX.Y.Z` trigger a release, plus beta tags: `vX.Y.Z-beta.N` (for `VERSION="X.Y.Z"`) publishes `D-Patch-X.Y.Z-beta.N.dmg` as a GitHub pre-release and leaves it out of the appcast, so only people given the link install it. Bump `BUILD_NUMBER` before the final `vX.Y.Z`, so Sparkle offers it to the beta testers.
 
 Releases are signed ad hoc until the repository has these Actions secrets, then they're signed with the Developer ID, notarized and stapled, and the notes use `.github/release-footer-notarized.md` instead:
 
