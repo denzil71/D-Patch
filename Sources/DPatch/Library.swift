@@ -14,6 +14,8 @@ enum SidebarItem: Hashable {
     case item(String)
     /// This Mac › Security audit.
     case audit
+    /// An enrolled Mac in the Network section, by its key's fingerprint (admin copies only).
+    case network(String)
 }
 
 /// How the CVE list is sorted (the Sort and Filter menu).
@@ -127,7 +129,7 @@ extension SidebarItem {
         case .fixable: entry.isFixable
         case .exploited: entry.isExploited
         case .item(let key): entry.items.contains { $0.key == key }
-        case .audit: false
+        case .audit, .network: false
         }
     }
 }

@@ -100,7 +100,7 @@ struct CVEListPane: View {
         case .attention: "Nothing needs attention"
         case .fixable: "Nothing to update"
         case .exploited: "Nothing exploited"
-        case .overview, .all, .item, .audit: "No CVEs"
+        case .overview, .all, .item, .audit, .network: "No CVEs"
         }
     }
 }
@@ -176,7 +176,7 @@ private struct ViewBanner: View {
                 "CISA has evidence these are being used in real attacks. D-Patch downloads CISA's public list, so nothing about this Mac is sent."
             systemImage = "flame.fill"
             tint = .orange
-        case .overview, .all, .item, .audit:
+        case .overview, .all, .item, .audit, .network:
             return nil
         }
     }

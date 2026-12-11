@@ -65,6 +65,11 @@ enum ShareAgent {
             print("\(ISO8601DateFormatter().string(from: Date())) \(message)")
             fflush(stdout)
         }
+        // Not shared (sharing turned off while it was stopped): nothing to do, and no key to make.
+        if SharingConfig.admins().isEmpty {
+            log("Not shared with any admin; stopping.")
+            exit(0)
+        }
         let macKey: NetworkKeys.PrivateKey
         do {
             macKey = try KeychainKeyStore().key(.mac)

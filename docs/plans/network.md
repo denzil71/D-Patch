@@ -1,6 +1,6 @@
 # Plan: Network — an admin's view of the Macs on the local network
 
-Status: stage 1 (spike) done, December 2026. Next: stage 2, sharing and viewing.
+Status: stage 1 (spike) done; stage 2 (sharing and viewing) built for 1.6.0, December 2026. Next: stage 3, MDM.
 
 ## Goal
 

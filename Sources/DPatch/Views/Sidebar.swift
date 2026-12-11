@@ -79,6 +79,7 @@ struct LibrarySidebar: View {
                     .help("Check how this Mac is set up (⇧⌘A)")
                 }
             }
+            if !model.isRemote { NetworkSidebarSection() }
             if !brew.isEmpty {
                 Section("Homebrew") {
                     ForEach(brew) { PackageRow(package: $0).tag(SidebarItem.item($0.id)) }

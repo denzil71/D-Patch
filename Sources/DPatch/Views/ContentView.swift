@@ -15,6 +15,8 @@ struct ContentView: View {
                 OverviewView()
             } else if model.sidebar == .audit {
                 AuditView()
+            } else if case .network(let fingerprint)? = model.sidebar {
+                NetworkMacView(fingerprint: fingerprint)
             } else {
                 HSplitView {
                     CVEListPane().frame(minWidth: 360, idealWidth: 460, maxWidth: 640)
@@ -71,6 +73,11 @@ struct ContentView: View {
     }
 
     private var title: String {
+        if let remote = model.remote { return "\(remote.name) (read-only) · \(viewTitle)" }
+        return viewTitle
+    }
+
+    private var viewTitle: String {
         switch model.sidebar ?? .all {
         case .overview: "Overview"
         case .audit: "Security Audit"
@@ -79,6 +86,7 @@ struct ContentView: View {
         case .fixable: "Fixable Now"
         case .exploited: "Exploited in the Wild"
         case .item(let key): model.package(key)?.item.name ?? "D-Patch"
+        case .network(let fingerprint): NetworkModel.shared.macs.first { $0.id == fingerprint }?.name ?? "Network"
         }
     }
 
@@ -86,6 +94,7 @@ struct ContentView: View {
     private var subtitle: String {
         guard let result = model.result else { return "" }
         let view = model.sidebar ?? .all
+        if case .network = view { return "" }
         if view == .overview {
             return "Last scan \(result.scannedAt.formatted(date: .abbreviated, time: .shortened))"
         }
@@ -100,7 +109,7 @@ struct ContentView: View {
         let cves = "\(n) CVE\(n == 1 ? "" : "s")"
         switch view {
         case .overview, .all: return "\(cves) · \(fixable) fixable now · \(n - fixable) waiting for a fix"
-        case .audit: return ""
+        case .audit, .network: return ""
         case .fixable:
             let updates = Set(inView.flatMap(\.fixes).map(\.key)).count
             return "\(cves) · \(updates) update\(updates == 1 ? "" : "s") available"

@@ -212,3 +212,48 @@ final class MemoryKeyStore: KeyStore {
         #expect(outcome == .declined)
     }
 }
+
+/// What an admin sees of another Mac: a summary of its results, and its results read-only.
+@MainActor @Suite struct RemoteResultsTests {
+    private let curl = Fixtures.item(.formula, name: "curl", version: "8.4.0", aliases: ["curl"])
+    private let vlc = Fixtures.item(.formula, name: "vlc", version: "3.0.20", aliases: ["vlc"])
+
+    private var result: ScanResult {
+        var critical = Fixtures.finding("CVE-1", item: curl, fix: Fixtures.fix(.brewFormula, "curl", to: "8.6.0"))
+        critical.cve.severity = .critical
+        critical.sources = [SourceChecker.nvdRecord("CVE-1"), SourceRecord(source: .kev, url: "https://cisa.gov")]
+        let sameCVEOtherItem = Fixtures.finding(
+            "CVE-1", item: vlc, fix: Fixtures.fix(.brewFormula, "vlc", to: "3.0.21"))
+        let unfixed = Finding(cve: Fixtures.cve("CVE-2", ranges: []), item: vlc, fixedIn: "", fix: nil)
+        return ScanResult(
+            scannedAt: Date(), lookbackDays: 0, severities: nil, cvesChecked: 10, itemsChecked: 2,
+            findings: [critical, sameCVEOtherItem, unfixed], warnings: [])
+    }
+
+    @Test func summarisesDistinctCVEs() {
+        let status = MacStatus.make(name: "Reception iMac", result: result, audit: nil)
+        #expect(status.cves == 2)
+        #expect(status.fixable == 1)
+        #expect(status.critical == 1)
+        #expect(status.exploited == 1)
+        #expect(status.auditedAt == nil)
+    }
+
+    @Test func anotherMacsResultsAreReadOnly() throws {
+        let status = MacStatus.make(name: "Reception iMac", result: result, audit: nil)
+        let model = AppModel(remote: RemoteMac(name: "Reception iMac", status: status), result: result, audit: nil)
+        #expect(model.isRemote)
+        #expect(model.findings.count == 3)
+        let fix = try #require(model.findings.first?.fix)
+        model.setTicked(fix, true)
+        model.setAllVisible(true)
+        #expect(model.ticked.isEmpty)
+        model.updateTicked()
+        model.update(model.findings)
+        #expect(model.patchRequest == nil)
+        model.setIgnored("filevault", true)
+        #expect(model.ignored.isEmpty)
+        model.scan()
+        #expect(!model.isScanning)
+    }
+}

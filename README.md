@@ -61,6 +61,16 @@ A sidebar beside the Overview, or beside the CVE list and details, in the style 
 
 Results are grouped as **Recommended**, **Worth considering**, **For your information**, **Couldn't check** and **Passed**. Each one that needs action explains why it matters and **how to fix it**: numbered steps, an **Open …** button that goes to the right System Settings pane, and, where there is one, the Terminal command with **Copy**. Each shows how D-Patch checked (the command and what it returned) and the matching rule in the [macOS Security Compliance Project](https://github.com/usnistgov/macos_security). After making a change, **Check Again** confirms it without running the whole audit. **Ignore This Recommendation** moves one you've decided to leave to an **Ignored** section, and leaves it out of the counts in this audit and later ones (**Stop Ignoring** undoes it). **Save Report…** saves the whole audit as a Markdown file, with every result's steps, commands and evidence, to keep or share. The last audit is kept in `~/Library/Application Support/D-Patch/audit.json`; `D-Patch --audit` runs it from the command line.
 
+### Network
+A network admin (at home, in a school or a small office) can see the scan and audit results of the Macs on the same network, without walking to each one. It's **admin only**: a list of a Mac's unpatched CVEs is exactly what an attacker on the network would want, so a Mac shares only with the admin keys enrolled on it, over an encrypted connection, and someone using D-Patch on that Mac can't see the others. The design is in [docs/plans/network.md](docs/plans/network.md).
+
+- **Becoming an admin:** **Settings › Network › Become a Network Admin** makes an admin key, kept in your login Keychain.
+- **Adding a Mac:** on the admin's copy, **Add a Mac…** shows a code (the admin key's fingerprint, e.g. `K7QM-3XWD-P9RT-H2VC`). On the Mac to add, **Share This Mac with an Admin…** lists admins with Add a Mac open; pick one and type its code, which proves it's the right admin. The admin then checks that Mac's own code and clicks **Add Mac**. Sharing asks for that Mac's **administrator password**, so a standard user can't switch it off or enrol their own key.
+- **Seeing results:** each Mac appears under **Network** in the sidebar with its fixable, critical and exploited counts and its top audit recommendation. **Open Results** shows its full CVE list and audit in a window, **read-only**: nothing on that Mac can be scanned, updated or changed from here.
+- **On a shared Mac:** the Overview says who it's shared with, and **Settings › Network › Stop Sharing…** (with the administrator password) ends it. A LaunchAgent (`~/Library/LaunchAgents/com.damonmatthews.dpatch.share.plist`, running `D-Patch --serve`) answers the admin while you're logged in; at the login window the Mac shows as not on the network. Which admins it's shared with is kept in `/Library/Application Support/D-Patch/sharing.plist`.
+
+Macs find each other with Bonjour, and nothing goes through a server or the internet. Each admin and Mac pair works out a key only they can (X25519), used as the pre-shared key for TLS with the forward-secret `ECDHE-PSK-CHACHA20-POLY1305` suite. macOS asks once for permission to use the local network. A Mac is shared with at most three admin keys. Limits: the Macs must be on the same network (Bonjour doesn't cross subnets or VPNs), and a Mac's own user could in principle send its admin made-up results, though they still can't see other Macs.
+
 ### Automatic scan
 **Settings › General** schedules a daily scan at a chosen time through a LaunchAgent (`~/Library/LaunchAgents/com.damonmatthews.dpatch.autoscan.plist`) that runs `D-Patch --scan --notify`. It runs even when the app is closed. It can notify you when a scan finds CVEs the previous scan didn't (**Notify me when a scan finds something new**), and when a CVE that had no fix gets one (**Settings › General › Fixes › Notify me when a fix becomes available**); both are on by default. A scan that finds nothing new stays quiet. Output goes to `~/Library/Application Support/D-Patch/autoscan.log`. The schedule can only be set from a copy of the app that's been moved out of the disk image (e.g. into Applications): macOS runs a quarantined app opened from the disk image or Downloads from a temporary location, and kills scheduled launches of it.
 
@@ -176,7 +186,7 @@ Patch script for every finding of the last scan (`--no-confirm` drops the prompt
 build/D-Patch.app/Contents/MacOS/DPatch --script > patch.sh
 ```
 
-Set `DPATCH_HOME` to keep the cache and results somewhere other than `~/Library/Application Support/D-Patch`.
+Set `DPATCH_HOME` to keep the cache and results somewhere other than `~/Library/Application Support/D-Patch`. `--serve` is what the network sharing agent runs; it serves the saved results to this Mac's admins until sharing is turned off.
 
 ### Demo data
 
@@ -186,7 +196,7 @@ To exercise the UI without waiting for a scan, or when this Mac has no matching 
 Scripts/demo.sh
 ```
 
-It builds the app if needed, writes dummy CVEs and software to `build/demo`, scans them and opens D-Patch. Use `--scan-only` to stop before opening the app, or `--build` to rebuild first. The app reads the fixtures from `--fixtures` (or `DPATCH_FIXTURES`) and keeps its results under `--home` (or `DPATCH_HOME`). Without a home, demo data uses `~/Library/Application Support/D-Patch/Demo`, so it never replaces your real scan results. **Update** runs a harmless simulation in the Update sheet while demo data is loaded (progress bars and a y/N question), so the run terminal can be tried without installing anything. The security audit uses built-in made-up answers in demo mode, covering every check, so it reads nothing from your Mac.
+It builds the app if needed, writes dummy CVEs and software to `build/demo`, scans them and opens D-Patch. Use `--scan-only` to stop before opening the app, or `--build` to rebuild first. The app reads the fixtures from `--fixtures` (or `DPATCH_FIXTURES`) and keeps its results under `--home` (or `DPATCH_HOME`). Without a home, demo data uses `~/Library/Application Support/D-Patch/Demo`, so it never replaces your real scan results. **Update** runs a harmless simulation in the Update sheet while demo data is loaded (progress bars and a y/N question), so the run terminal can be tried without installing anything. The security audit uses built-in made-up answers in demo mode, covering every check, so it reads nothing from your Mac. The Network section lists three made-up Macs (one not on the network), and Open Results shows the demo results as theirs.
 
 ## Licence
 

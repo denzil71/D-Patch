@@ -12,8 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.5.1"
-BUILD_NUMBER="29"
+VERSION="1.6.0"
+BUILD_NUMBER="30"
 MIN_MACOS="14.0"
 APP="build/D-Patch.app"
 
@@ -185,6 +185,8 @@ cat > "$SIGNED/Contents/Info.plist" <<PLIST
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSLocalNetworkUsageDescription</key><string>D-Patch finds and connects to other Macs running D-Patch on your network, to share scan and audit results with a network admin.</string>
+    <key>NSBonjourServices</key><array><string>_dpatch._tcp</string><string>_dpatch-pair._tcp</string></array>
     <key>SUFeedURL</key><string>https://denzil71.github.io/D-Patch/appcast.xml</string>
     <key>SUPublicEDKey</key><string>/k9n65J9IjZ1x1FsQ/dfRB1a99JmYdFAf83c29JHH6w=</string>
     <key>SUEnableAutomaticChecks</key><true/>

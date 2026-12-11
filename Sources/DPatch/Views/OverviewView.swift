@@ -13,6 +13,7 @@ struct OverviewView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 11))
                 }
                 Hero()
+                if !model.isRemote { SharedWithNote() }
                 if model.result != nil {
                     NeedsAttention()
                     ReadyToUpdate()

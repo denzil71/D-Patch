@@ -170,10 +170,13 @@ private struct FixBox: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text((showItem ? "\(finding.item.name): " : "") + (fix == nil ? "No fix yet" : "Update available"))
                     .fontWeight(.semibold)
-                Text(LocalizedStringKey(fix?.explanation ?? finding.noFixExplanation))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    LocalizedStringKey(
+                        (model.isRemote ? fix?.remoteExplanation : fix?.explanation) ?? finding.noFixExplanation)
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
                 if let fix {
                     if let notes = fix.notesLink {
                         Link(notes.title, destination: notes.url).font(.callout)
