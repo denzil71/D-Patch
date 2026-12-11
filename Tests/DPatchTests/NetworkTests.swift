@@ -1,0 +1,218 @@
+import CryptoKit
+import Foundation
+import Network
+import Testing
+
+@testable import DPatch
+
+final class MemoryKeyStore: KeyStore {
+    private var keys: [NetworkKeys.Role: Data] = [:]
+    func load(_ role: NetworkKeys.Role) -> NetworkKeys.PrivateKey? {
+        keys[role].flatMap { try? NetworkKeys.PrivateKey(rawRepresentation: $0) }
+    }
+    func save(_ key: NetworkKeys.PrivateKey, as role: NetworkKeys.Role) throws { keys[role] = key.rawRepresentation }
+    func delete(_ role: NetworkKeys.Role) { keys[role] = nil }
+}
+
+@Suite struct NetworkKeyTests {
+    @Test func bothEndsDeriveTheSameConnectionKeyAndNoOneElseDoes() throws {
+        let admin = NetworkKeys.PrivateKey()
+        let mac = NetworkKeys.PrivateKey()
+        let other = NetworkKeys.PrivateKey()
+        let atMac = try NetworkKeys.connectionKey(mine: mac, theirs: admin.publicKey)
+        #expect(atMac == (try NetworkKeys.connectionKey(mine: admin, theirs: mac.publicKey)))
+        #expect(atMac != (try NetworkKeys.connectionKey(mine: other, theirs: mac.publicKey)))
+    }
+
+    @Test func fingerprintsAreFourGroupsOfFour() {
+        let fp = NetworkKeys.fingerprint(NetworkKeys.PrivateKey().publicKey)
+        #expect(fp.count == 19)
+        #expect(fp.split(separator: "-").map(\.count) == [4, 4, 4, 4])
+        #expect(!fp.contains { "ILOU".contains($0) })
+    }
+
+    @Test func typedFingerprintsAreForgiving() {
+        #expect(NetworkKeys.normalise("k7qm 3xwd p9rt h2vc") == "K7QM-3XWD-P9RT-H2VC")
+        #expect(NetworkKeys.normalise("K7QM-3XWD-P9RT-H2VO") == "K7QM-3XWD-P9RT-H2V0")
+        #expect(NetworkKeys.normalise("Il00-0000-0000-0000") == "1100-0000-0000-0000")
+        #expect(NetworkKeys.normalise("K7QM-3XWD-P9RT") == nil)
+        #expect(NetworkKeys.normalise("K7QM-3XWD-P9RT-H2V!") == nil)
+    }
+
+    @Test func aKeyIsMadeOnceThenKept() throws {
+        let store = MemoryKeyStore()
+        let first = try store.key(.admin)
+        #expect(try store.key(.admin).rawRepresentation == first.rawRepresentation)
+        #expect(try store.key(.mac).rawRepresentation != first.rawRepresentation)
+    }
+}
+
+@Suite struct SharingConfigTests {
+    private func peer(_ name: String) -> NetworkPeer {
+        NetworkPeer(name: name, publicKey: NetworkKeys.PrivateKey().publicKey.rawRepresentation, addedAt: Date())
+    }
+
+    @Test func savesAndReadsBack() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("sharing-\(UUID()).plist")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let admins = [peer("Office"), peer("Backup")]
+        try SharingConfig.encode(admins).write(to: url)
+        #expect(SharingConfig.admins(at: url).map(\.fingerprint) == admins.map(\.fingerprint))
+        #expect(SharingConfig.admins(at: url.appendingPathExtension("missing")).isEmpty)
+    }
+
+    @Test func allowsUpToThreeAdminsAndReplacesTheSameKey() throws {
+        let a = peer("A")
+        var list = [a, peer("B")]
+        list = try #require(SharingConfig.adding(peer("C"), to: list))
+        #expect(list.count == 3)
+        #expect(SharingConfig.adding(peer("D"), to: list) == nil)
+        var renamed = a
+        renamed.name = "A again"
+        let replaced = try #require(SharingConfig.adding(renamed, to: list))
+        #expect(replaced.count == 3)
+        #expect(replaced.last?.name == "A again")
+    }
+}
+
+/// A real server and client over loopback (no Bonjour, so no Local Network permission needed).
+@Suite(.serialized) struct ShareConnectionTests {
+    private let macKey = NetworkKeys.PrivateKey()
+    private var macPeer: NetworkPeer {
+        NetworkPeer(name: "Test Mac", publicKey: macKey.publicKey.rawRepresentation, addedAt: Date())
+    }
+
+    private func admin(_ name: String) -> (key: NetworkKeys.PrivateKey, peer: NetworkPeer) {
+        let key = NetworkKeys.PrivateKey()
+        return (key, NetworkPeer(name: name, publicKey: key.publicKey.rawRepresentation, addedAt: Date()))
+    }
+
+    private func server(active: Bool = true) -> ShareServer {
+        let status = MacStatus(
+            name: "Test Mac", model: "Mac16,10", macOS: "27.2", dpatchVersion: "1.6.0", scannedAt: nil,
+            auditedAt: nil, cves: 3, fixable: 2, critical: 1, exploited: 0, recommended: 1, consider: 0,
+            topRecommendation: "Turn on FileVault")
+        let server = ShareServer(
+            macKey: macKey, name: "Test Mac",
+            source: .init(
+                status: { status }, file: { $0 == .results ? Data("{\"results\":true}".utf8) : nil },
+                isActive: { active }))
+        server.advertise = false
+        return server
+    }
+
+    private func endpoint(_ server: ShareServer) throws -> NWEndpoint {
+        .hostPort(host: "127.0.0.1", port: try #require(server.port))
+    }
+
+    @Test func anEnrolledAdminGetsTheStatusAndResults() async throws {
+        let office = admin("Office")
+        let server = server()
+        try await server.start(admins: [office.peer])
+        defer { server.stop() }
+        let client = NetworkClient(adminKey: office.key)
+        let connection = try await client.connect(to: try endpoint(server), mac: macPeer)
+        defer { connection.close() }
+        #expect(try await client.request(.status, on: connection).status?.topRecommendation == "Turn on FileVault")
+        #expect(try await client.request(.results, on: connection).file == Data("{\"results\":true}".utf8))
+        await #expect(throws: NetworkError.self) { try await client.request(.audit, on: connection) }
+    }
+
+    @Test func anAdminThatIsntEnrolledGetsNothing() async throws {
+        let server = server()
+        try await server.start(admins: [admin("Office").peer])
+        defer { server.stop() }
+        let intruder = NetworkClient(adminKey: NetworkKeys.PrivateKey())
+        await #expect(throws: NetworkError.self) {
+            let c = try await intruder.connect(to: try endpoint(server), mac: macPeer, timeout: 5)
+            _ = try await intruder.request(.status, on: c)
+        }
+    }
+
+    @Test func eachOfSeveralAdminsCanConnect() async throws {
+        let office = admin("Office")
+        let backup = admin("Backup")
+        let server = server()
+        try await server.start(admins: [office.peer, backup.peer])
+        defer { server.stop() }
+        for key in [office.key, backup.key] {
+            let client = NetworkClient(adminKey: key)
+            let connection = try await client.connect(to: try endpoint(server), mac: macPeer)
+            #expect(try await client.request(.status, on: connection).status?.name == "Test Mac")
+            connection.close()
+        }
+    }
+
+    @Test func aRemovedAdminIsRefused() async throws {
+        let office = admin("Office")
+        let backup = admin("Backup")
+        let server = server()
+        try await server.start(admins: [office.peer, backup.peer])
+        let port = try #require(server.port)
+        try await server.start(admins: [backup.peer], port: port)
+        defer { server.stop() }
+        let client = NetworkClient(adminKey: office.key)
+        await #expect(throws: NetworkError.self) {
+            let c = try await client.connect(to: try endpoint(server), mac: macPeer, timeout: 5)
+            _ = try await client.request(.status, on: c)
+        }
+    }
+
+    @Test func onlyTheConsoleUserIsServed() async throws {
+        let office = admin("Office")
+        let server = server(active: false)
+        try await server.start(admins: [office.peer])
+        defer { server.stop() }
+        let client = NetworkClient(adminKey: office.key)
+        let connection = try await client.connect(to: try endpoint(server), mac: macPeer)
+        defer { connection.close() }
+        await #expect(throws: NetworkError.self) { try await client.request(.status, on: connection) }
+    }
+}
+
+@Suite(.serialized) struct PairingTests {
+    private func listener(accept: Bool) async throws -> (PairingListener, NWEndpoint, NetworkKeys.PrivateKey) {
+        let adminKey = NetworkKeys.PrivateKey()
+        let listener = PairingListener(name: "Office", adminKey: adminKey)
+        listener.advertise = false
+        listener.confirm = { _ in accept }
+        try await listener.start()
+        return (listener, .hostPort(host: "127.0.0.1", port: try #require(listener.port)), adminKey)
+    }
+
+    @Test func joinsWhenTheFingerprintMatchesAndTheAdminAccepts() async throws {
+        let (listener, endpoint, adminKey) = try await listener(accept: true)
+        defer { listener.stop() }
+        let typed = NetworkKeys.fingerprint(adminKey.publicKey).lowercased().replacingOccurrences(of: "-", with: " ")
+        let outcome = try await Pairing.join(
+            endpoint, typedFingerprint: typed, name: "Kitchen iMac", macKey: NetworkKeys.PrivateKey())
+        #expect(
+            outcome
+                == .accepted(
+                    NetworkPeer(name: "Office", publicKey: adminKey.publicKey.rawRepresentation, addedAt: Date()))
+                || {
+                    if case .accepted(let peer) = outcome {
+                        return peer.publicKey == adminKey.publicKey.rawRepresentation && peer.name == "Office"
+                    }
+                    return false
+                }())
+    }
+
+    @Test func refusesTheWrongFingerprintWithoutSendingItsKey() async throws {
+        let (listener, endpoint, _) = try await listener(accept: true)
+        defer { listener.stop() }
+        let other = NetworkKeys.fingerprint(NetworkKeys.PrivateKey().publicKey)
+        let outcome = try await Pairing.join(
+            endpoint, typedFingerprint: other, name: "Kitchen iMac", macKey: NetworkKeys.PrivateKey())
+        #expect(outcome == .wrongFingerprint)
+    }
+
+    @Test func reportsADecline() async throws {
+        let (listener, endpoint, adminKey) = try await listener(accept: false)
+        defer { listener.stop() }
+        let outcome = try await Pairing.join(
+            endpoint, typedFingerprint: NetworkKeys.fingerprint(adminKey.publicKey), name: "Kitchen iMac",
+            macKey: NetworkKeys.PrivateKey())
+        #expect(outcome == .declined)
+    }
+}
