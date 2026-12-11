@@ -70,7 +70,7 @@ enum Scheduler {
     }
 
     @discardableResult
-    private static func launchctl(_ args: [String]) throws -> Int32 {
+    static func launchctl(_ args: [String]) throws -> Int32 {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
         p.arguments = args

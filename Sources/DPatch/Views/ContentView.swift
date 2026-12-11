@@ -27,17 +27,21 @@ struct ContentView: View {
         .searchable(text: $model.search, placement: .toolbar, prompt: "CVE, app or keyword")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    model.scan()
-                } label: {
-                    Label("Scan Now", systemImage: "arrow.clockwise")
+                if !model.isRemote {
+                    Button {
+                        model.scan()
+                    } label: {
+                        Label("Scan Now", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(model.isScanning)
+                    .help("Scan this Mac against the CVE databases (⌘R)")
                 }
-                .disabled(model.isScanning)
-                .help("Scan this Mac against the CVE databases (⌘R)")
 
                 SortFilterMenu()
 
-                PatchButton(count: model.ticked.count) { model.updateTicked() }
+                if !model.isRemote {
+                    PatchButton(count: model.ticked.count) { model.updateTicked() }
+                }
             }
         }
         .sheet(item: $model.patchRequest) { PatchSheet(request: $0) { model.ticked.removeAll() } }

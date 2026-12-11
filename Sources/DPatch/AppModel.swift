@@ -24,8 +24,18 @@ enum FixKind: String, CaseIterable, Identifiable {
     }
 }
 
+/// Another Mac on the network whose results an admin copy is showing (docs/plans/network.md).
+struct RemoteMac {
+    var name: String
+    var status: MacStatus
+}
+
 @MainActor
 final class AppModel: ObservableObject {
+    /// Set when this model shows another Mac's results, read-only: nothing can be scanned,
+    /// audited, ticked, updated or ignored, and nothing is saved.
+    let remote: RemoteMac?
+    var isRemote: Bool { remote != nil }
     @Published var result: ScanResult?
     @Published var isScanning = false
     @Published var status = ""
@@ -52,7 +62,7 @@ final class AppModel: ObservableObject {
     @Published var rechecking: Set<String> = []
     /// Audit results the user chose to ignore (remembered between audits).
     @Published var ignored: Set<String> = Prefs.auditIgnored {
-        didSet { Prefs.auditIgnored = ignored }
+        didSet { if !isRemote { Prefs.auditIgnored = ignored } }
     }
     /// List filters; an empty severity set shows every level.
     @Published var severityFilter: Set<Severity> = []
@@ -70,6 +80,7 @@ final class AppModel: ObservableObject {
     private var defaultsObserver: NSObjectProtocol?
 
     init() {
+        remote = nil
         load()
         // A scheduled scan runs in a separate process; reload when it finishes.
         observer = DistributedNotificationCenter.default().addObserver(
@@ -87,6 +98,15 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Shows another Mac's results, read-only. Its ignored audit results aren't shared, so every
+    /// result shows.
+    init(remote: RemoteMac, result: ScanResult?, audit: AuditReport?) {
+        self.remote = remote
+        self.result = result
+        self.audit = audit
+        ignored = []
+    }
+
     func load() {
         result = Storage.load(ScanResult.self, from: Storage.resultsURL)
         pruneToResult()
@@ -100,7 +120,7 @@ final class AppModel: ObservableObject {
     }
 
     func scan() {
-        guard !isScanning else { return }
+        guard !isScanning, !isRemote else { return }
         isScanning = true
         errorMessage = nil
         status = "Starting scan…"
@@ -211,11 +231,13 @@ final class AppModel: ObservableObject {
 
     /// Ticks or unticks every update that fixes this CVE.
     func setTicked(_ entry: CVEEntry, _ on: Bool) {
+        guard !isRemote else { return }
         let keys = entry.fixes.map(\.key)
         if on { ticked.formUnion(keys) } else { ticked.subtract(keys) }
     }
 
     func setTicked(_ fix: Fix, _ on: Bool) {
+        guard !isRemote else { return }
         if on { ticked.insert(fix.key) } else { ticked.remove(fix.key) }
     }
 
@@ -224,6 +246,7 @@ final class AppModel: ObservableObject {
 
     /// Ticks or unticks every update for the CVEs in the list.
     func setAllVisible(_ on: Bool) {
+        guard !isRemote else { return }
         if on { ticked.formUnion(visibleFixKeys) } else { ticked.subtract(visibleFixKeys) }
     }
 
@@ -232,7 +255,7 @@ final class AppModel: ObservableObject {
     /// Runs the audit (never on its own: only when asked) and shows its results.
     func runAudit() {
         sidebar = .audit
-        guard !isAuditing else { return }
+        guard !isAuditing, !isRemote else { return }
         isAuditing = true
         auditProgress = (0, Auditor.checks.count, "")
         Task.detached {
@@ -251,7 +274,7 @@ final class AppModel: ObservableObject {
 
     /// Runs one check again, after the user has made the change it recommended.
     func recheck(_ id: String) {
-        guard !rechecking.contains(id) else { return }
+        guard !rechecking.contains(id), !isRemote else { return }
         rechecking.insert(id)
         Task.detached {
             let fresh = await Auditor.recheck(id)
@@ -274,6 +297,7 @@ final class AppModel: ObservableObject {
     }
 
     func setIgnored(_ id: String, _ on: Bool) {
+        guard !isRemote else { return }
         if on { ignored.insert(id) } else { ignored.remove(id) }
     }
 
@@ -288,8 +312,8 @@ final class AppModel: ObservableObject {
         panel.directoryURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let text = audit.markdown(
-            ignoring: ignored, computer: Host.current().localizedName ?? "This Mac",
-            macOS: ProcessInfo.processInfo.operatingSystemVersionString)
+            ignoring: ignored, computer: remote?.name ?? Host.current().localizedName ?? "This Mac",
+            macOS: remote?.status.macOS ?? ProcessInfo.processInfo.operatingSystemVersionString)
         do {
             try text.write(to: url, atomically: true, encoding: .utf8)
         } catch {
@@ -304,12 +328,14 @@ final class AppModel: ObservableObject {
 
     /// Opens the update sheet for the ticked updates.
     func updateTicked() {
+        guard !isRemote else { return }
         let f = tickedFindings
         if !f.isEmpty { patchRequest = PatchRequest(findings: f) }
     }
 
     /// Opens the update sheet for these findings' updates (a package's own Update button).
     func update(_ findings: [Finding]) {
+        guard !isRemote else { return }
         let f = findings.filter { $0.fix != nil }
         if !f.isEmpty { patchRequest = PatchRequest(findings: f) }
     }

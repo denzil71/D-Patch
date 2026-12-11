@@ -67,18 +67,20 @@ private struct Hero: View {
                 }
             }
             HStack(spacing: 10) {
-                if !updates.isEmpty {
-                    Button(updates.count == 1 ? "Update 1 Item…" : "Update \(updates.count) Items…") {
-                        model.update(updates.flatMap(\.findings))
+                if !model.isRemote {
+                    if !updates.isEmpty {
+                        Button(updates.count == 1 ? "Update 1 Item…" : "Update \(updates.count) Items…") {
+                            model.update(updates.flatMap(\.findings))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .help("Install every available update")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .help("Install every available update")
+                    Button(model.isScanning ? "Scanning…" : "Scan Now") { model.scan() }
+                        .disabled(model.isScanning)
+                    Button(model.isAuditing ? "Auditing…" : "Audit This Mac…") { model.runAudit() }
+                        .disabled(model.isAuditing)
+                        .help("Check how this Mac is set up (⇧⌘A)")
                 }
-                Button(model.isScanning ? "Scanning…" : "Scan Now") { model.scan() }
-                    .disabled(model.isScanning)
-                Button(model.isAuditing ? "Auditing…" : "Audit This Mac…") { model.runAudit() }
-                    .disabled(model.isAuditing)
-                    .help("Check how this Mac is set up (⇧⌘A)")
             }
             .controlSize(.large)
             .padding(.top, 6)
@@ -188,23 +190,26 @@ private struct ReadyToUpdate: View {
                         .padding(.leading, 4)
                     }
                     .toggleStyle(.checkbox)
+                    .disabled(model.isRemote)
                     .padding(.vertical, 10)
                 }
                 Divider()
-                HStack(spacing: 12) {
-                    Text(
-                        "Updates run in a terminal inside D-Patch, so you can follow them and answer password prompts."
-                            + (rescan ? " D-Patch scans again when they finish." : "")
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    Button(ticked == 1 ? "Update 1 Item" : "Update \(ticked) Items") { model.updateTicked() }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(ticked == 0)
+                if !model.isRemote {
+                    HStack(spacing: 12) {
+                        Text(
+                            "Updates run in a terminal inside D-Patch, so you can follow them and answer password prompts."
+                                + (rescan ? " D-Patch scans again when they finish." : "")
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Button(ticked == 1 ? "Update 1 Item" : "Update \(ticked) Items") { model.updateTicked() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(ticked == 0)
+                    }
+                    .padding(.vertical, 10)
                 }
-                .padding(.vertical, 10)
             }
         }
     }
@@ -332,9 +337,11 @@ private struct ThisMac: View {
                         .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
-                    Button(model.isAuditing ? "Auditing…" : "Audit This Mac…") { model.runAudit() }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(model.isAuditing)
+                    if !model.isRemote {
+                        Button(model.isAuditing ? "Auditing…" : "Audit This Mac…") { model.runAudit() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(model.isAuditing)
+                    }
                 }
                 .padding(.vertical, 12)
             }
