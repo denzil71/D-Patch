@@ -50,6 +50,9 @@ struct DemoAuditRunner: CommandRunning {
                 "p1\ncControlCenter\nn*:5000\nn*:7000\np2\ncPlex Media Server\nn*:32400"),
             // Software health
             "/opt/homebrew/bin/brew info --json=v2 --installed": ok(brew),
+            "/opt/homebrew/bin/brew uses --installed python@3.9": ok(""),
+            "/opt/homebrew/bin/brew uses --installed icu4c@76": ok("node"),
+            "/opt/homebrew/bin/brew uses --installed youtube-dl": ok(""),
             "/usr/bin/sw_vers -productVersion": ok("27.2.1"),
             "/usr/bin/curl -sf --max-time 15 https://endoflife.date/api/python.json": ok(
                 #"[{"cycle":"3.9","eol":"2025-10-31"}]"#),

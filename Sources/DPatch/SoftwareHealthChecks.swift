@@ -9,15 +9,29 @@ enum SoftwareHealthChecks {
     static let brewCandidates = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
 
     /// Homebrew's installed formulae and casks, or nil without Homebrew.
-    static func brewInfo(_ runner: CommandRunning) async -> [String: Any]? {
+    static func brewInfo(_ runner: CommandRunning) async -> (path: String, info: [String: Any])? {
         for brew in brewCandidates {
             guard let out = await runner.run(brew, ["info", "--json=v2", "--installed"]), out.status == 0,
                 let data = out.text.data(using: .utf8),
                 let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             else { continue }
-            return json
+            return (brew, json)
         }
         return nil
+    }
+
+    private static func formulaRemoval(
+        _ name: String, brew: String, runner: CommandRunning
+    ) async -> (step: String, command: String?) {
+        guard let out = await runner.run(brew, ["uses", "--installed", name]), out.status == 0 else {
+            return ("D-Patch couldn't check which installed packages depend on \(name).", nil)
+        }
+        let dependents = out.text.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard dependents.isEmpty else {
+            return ("Keep \(name) while these installed packages depend on it: \(listed(dependents)).", nil)
+        }
+        return ("Homebrew found no installed dependents. Remove \(name) once you've moved anything else that uses it.",
+            "brew uninstall \(name)")
     }
 
     /// App bundles in /Applications and ~/Applications (D-Patch itself left out).
@@ -56,6 +70,7 @@ extension SoftwareHealthChecks {
 
     struct Tracked {
         var name: String
+        var brewTarget: String?
         var version: String
         var product: String
         var cycle: String
@@ -80,7 +95,8 @@ extension SoftwareHealthChecks {
 
     static let endOfLife = AuditCheck(id: "eol", title: "End of life") { runner in
         var tracked: [Tracked] = []
-        if let info = await brewInfo(runner), let formulae = info["formulae"] as? [[String: Any]] {
+        let brew = await brewInfo(runner)
+        if let formulae = brew?.info["formulae"] as? [[String: Any]] {
             for f in formulae {
                 guard let name = f["name"] as? String,
                     let installed = (f["installed"] as? [[String: Any]])?.last?["version"] as? String
@@ -89,14 +105,15 @@ extension SoftwareHealthChecks {
                 if let p = eolProducts[base] {
                     tracked.append(
                         Tracked(
-                            name: name, version: installed, product: p.product, cycle: cycle(installed, parts: p.parts))
+                            name: name, brewTarget: (f["full_name"] as? String) ?? name, version: installed,
+                            product: p.product, cycle: cycle(installed, parts: p.parts))
                     )
                 }
             }
         }
         if let mac = await runner.run("/usr/bin/sw_vers", ["-productVersion"]), mac.status == 0 {
             tracked.append(
-                Tracked(name: "macOS", version: mac.text, product: "macos", cycle: cycle(mac.text, parts: 1)))
+                Tracked(name: "macOS", brewTarget: nil, version: mac.text, product: "macos", cycle: cycle(mac.text, parts: 1)))
         }
         let cmd = "endoflife.date/api/<product>.json"
         var results: [AuditResult] = []
@@ -129,7 +146,11 @@ extension SoftwareHealthChecks {
             }
             let past = end <= Date()
             let when = end == .distantPast ? "" : (past ? " on \(df.string(from: end))" : " on \(df.string(from: end))")
-            let steps =
+            var removal: (step: String, command: String?)?
+            if let brew, let target = t.brewTarget {
+                removal = await formulaRemoval(target, brew: brew.path, runner: runner)
+            }
+            var steps =
                 isMac
                 ? [
                     "Open System Settings › General › Software Update.",
@@ -137,8 +158,9 @@ extension SoftwareHealthChecks {
                 ]
                 : [
                     "Install a supported version with Homebrew (brew search \(t.name.split(separator: "@").first ?? "")).",
-                    "Move anything that uses \(t.name) over to it.", "Remove \(t.name) once nothing needs it.",
+                    "Move anything that uses \(t.name) over to it.",
                 ]
+            if let removal { steps.append(removal.step) }
             results.append(
                 AuditResult(
                     id: "eol:\(t.name)", group: .software, status: past ? .recommended : .consider,
@@ -150,8 +172,7 @@ extension SoftwareHealthChecks {
                         ? "Software past its end of life gets no security fixes, so new holes stay open even if no CVE names them yet. There's no update for D-Patch to offer, because there isn't one."
                         : "After that date it gets no more security fixes. Moving to a newer version before then means you're never running unsupported software.",
                     steps: steps, pane: isMac ? .softwareUpdate : nil,
-                    command: isMac ? nil : "brew uninstall \(t.name)",
-                    commandNote: isMac ? nil : "Only once nothing depends on it: brew uses \(t.name) lists what does.",
+                    command: removal?.command,
                     checkedWith: "\(t.name) \(t.version) · \(cmd)", returned: returned, reference: ref))
         }
         if tracked.isEmpty {
@@ -191,7 +212,7 @@ extension SoftwareHealthChecks {
 extension SoftwareHealthChecks {
     static let deprecated = AuditCheck(id: "deprecated", title: "Homebrew deprecations") { runner in
         let cmd = "brew info --json=v2 --installed"
-        guard let info = await brewInfo(runner) else {
+        guard let (brew, info) = await brewInfo(runner) else {
             return [
                 AuditResult(
                     id: "deprecated", group: .software, status: .passed, title: "Homebrew isn't installed",
@@ -205,7 +226,7 @@ extension SoftwareHealthChecks {
         for (item, kind) in items {
             let disabled = item["disabled"] as? Bool ?? false
             guard disabled || (item["deprecated"] as? Bool ?? false),
-                let name = (item["name"] as? String) ?? (item["token"] as? String)
+                let name = (item[kind == "formula" ? "name" : "token"] as? String)
             else { continue }
             let reason = (item[disabled ? "disable_reason" : "deprecation_reason"] as? String)?
                 .replacingOccurrences(of: "_", with: " ")
@@ -214,7 +235,15 @@ extension SoftwareHealthChecks {
                 ?? (item["deprecation_replacement_cask"] as? String)
             var steps = ["See why, and what replaces it: brew info \(name)"]
             if let replacement { steps.append("Install the replacement: brew install \(replacement)") }
-            steps.append("Remove \(name) once nothing needs it.")
+            var command: String?
+            if kind == "formula" {
+                let target = (item["full_name"] as? String) ?? name
+                let removal = await formulaRemoval(target, brew: brew, runner: runner)
+                steps.append(removal.step)
+                command = removal.command
+            } else {
+                steps.append("Homebrew's dependency lookup only accepts formulae.")
+            }
             results.append(
                 AuditResult(
                     id: "deprecated:\(name)", group: .software, status: disabled ? .recommended : .consider,
@@ -224,8 +253,7 @@ extension SoftwareHealthChecks {
                     why: disabled
                         ? "A disabled \(kind) can't be installed or upgraded any more, so it gets no fixes through Homebrew."
                         : "Homebrew is phasing it out: it still works, but will stop getting updates and will later be disabled.",
-                    steps: steps, command: "brew uninstall \(name)",
-                    commandNote: "Only once nothing depends on it: brew uses --installed \(name) lists what does.",
+                    steps: steps, command: command,
                     checkedWith: cmd,
                     returned: "\(disabled ? "disabled" : "deprecated"): \(reason ?? "no reason given")",
                     reference: "docs.brew.sh/Deprecating-Disabling-and-Removing-Formulae"))

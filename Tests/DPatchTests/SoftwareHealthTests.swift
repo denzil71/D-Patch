@@ -37,6 +37,7 @@ private let brewJSON = """
         }
         let runner = Recorded(answers: [
             brew: ok(brewJSON),
+            "/opt/homebrew/bin/brew uses --installed python@3.9": ok("legacy-tool"),
             "/usr/bin/sw_vers -productVersion": ok("27.2.1"),
             eol("python"): ok(#"[{"cycle":"3.15","eol":"2031-10-31"},{"cycle":"3.9","eol":"2025-10-31"}]"#),
             eol("nodejs"): ok(#"[{"cycle":"22","eol":"\#(future(30))"}]"#),
@@ -46,6 +47,10 @@ private let brewJSON = """
         let byID = Dictionary(uniqueKeysWithValues: results.map { ($0.id, $0) })
         #expect(byID["eol:python@3.9"]?.status == .recommended)
         #expect(byID["eol:python@3.9"]?.title == "Replace python@3.9: it no longer gets fixes")
+        #expect(byID["eol:python@3.9"]?.steps.contains { $0.contains("legacy-tool") } == true)
+        #expect(byID["eol:python@3.9"]?.command == nil)
+        #expect(byID["eol:node"]?.steps.contains { $0.contains("couldn't check") } == true)
+        #expect(byID["eol:node"]?.command == nil)
         #expect(byID["eol:node"]?.status == .consider)  // ends within 90 days
         #expect(byID["eol"]?.status == .passed)
         #expect(byID["eol"]?.finding.contains("macOS 27") == true)
@@ -59,12 +64,21 @@ private let brewJSON = """
     }
 
     @Test func homebrewDeprecations() async {
-        let results = await SoftwareHealthChecks.deprecated.runAll(Recorded(answers: [brew: ok(brewJSON)]))
+        let intelBrew = "/usr/local/bin/brew"
+        let runner = Recorded(answers: [
+            "\(intelBrew) info --json=v2 --installed": ok(brewJSON),
+            "\(intelBrew) uses --installed old-tool": ok("  \n"),
+            "\(intelBrew) uses --installed icu4c@78": CommandOutput(status: 1, text: ""),
+        ])
+        let results = await SoftwareHealthChecks.deprecated.runAll(runner)
         let byID = Dictionary(uniqueKeysWithValues: results.map { ($0.id, $0) })
         #expect(byID["deprecated:icu4c@78"]?.status == .consider)
         #expect(byID["deprecated:icu4c@78"]?.finding.contains("versioned formula") == true)
         #expect(byID["deprecated:old-tool"]?.status == .recommended)
         #expect(byID["deprecated:old-tool"]?.steps.contains("Install the replacement: brew install new-tool") == true)
+        #expect(byID["deprecated:old-tool"]?.command == "brew uninstall old-tool")
+        #expect(byID["deprecated:icu4c@78"]?.command == nil)
+        #expect(byID["deprecated:icu4c@78"]?.steps.contains { $0.contains("couldn't check") } == true)
         #expect(byID.count == 2)
     }
 
