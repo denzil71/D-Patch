@@ -73,7 +73,7 @@ Tested with a standalone signed app on macOS 27.2, in December 2026.
 - **Session resumption must be off.** With it on, a second connection from the same process to the same Mac reused the first one's TLS session even with the wrong key. Another Mac couldn't do that, but D-Patch calls `sec_protocol_options_set_tls_resumption_enabled(false)` on both ends so a key change or removal always takes effect.
 - **The key derivation works:** X25519 between one side's private key and the other's public key, then HKDF-SHA256, gives both ends the same 32-byte key; a third key gives a different one.
 - **Bonjour and Local Network permission work from a LaunchAgent.** The app bundle needs `NSLocalNetworkUsageDescription` and `NSBonjourServices` (`_dpatch._tcp`) in its Info.plist. macOS asks once, for the app; an unbundled command-line binary was blocked with no prompt.
-- **The firewall** (on, on the test Mac) didn't block the Developer ID-signed app.
+- **The firewall** (on, on the test Mac) didn't get in the way, but every connection came from the same Mac. Whether it asks about incoming connections from another Mac is still to check, in stage 2, with two Macs.
 - **Saving `sharing.plist` with an administrator password** works with `osascript … with administrator privileges` running `install -m 0644 -o root -g wheel`: the file ends up `root:wheel`, readable by everyone and writable only by root.
 
 ## Decisions
