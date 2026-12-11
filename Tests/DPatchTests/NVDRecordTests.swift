@@ -101,4 +101,25 @@ import Testing
         #expect(NVDClient.select([high, low], severities: [.critical, .high]).map(\.id) == ["CVE-2026-113961"])
         #expect(NVDClient.select([high, low], severities: Severity.allCases).count == 2)
     }
+
+    /// NVD published CVE-2026-148066 with an empty configuration (`"configurations": [{}]`). It must
+    /// not fail the scan, and the record's other configurations still count.
+    @Test func readsARecordWithAnEmptyConfiguration() throws {
+        let json = """
+            {
+              "id": "CVE-2026-148066",
+              "published": "2026-12-10T16:15:00.000",
+              "lastModified": "2026-12-10T16:55:01.840",
+              "descriptions": [{"lang": "en", "value": "Test."}],
+              "metrics": {"cvssMetricV31": [{"type": "Primary", "cvssData": {"baseScore": 7.5, "baseSeverity": "HIGH", "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"}}]},
+              "configurations": [
+                {},
+                {"nodes": [{"cpeMatch": [{"vulnerable": true, "criteria": "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*", "versionEndExcluding": "3.5.1"}]}]}
+              ]
+            }
+            """
+        let nvd = try JSONDecoder().decode(NVDCVE.self, from: Data(json.utf8))
+        let record = try #require(CVERecord(nvd: nvd))
+        #expect(record.ranges.count == 1)
+    }
 }
