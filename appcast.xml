@@ -6,6 +6,18 @@
     <description>D-Patch updates</description>
     <language>en</language>
     <item>
+      <title>D-Patch 1.5.1</title>
+      <pubDate>Fri, 11 Dec 2026 03:27:18 +0000</pubDate>
+      <sparkle:version>29</sparkle:version>
+      <sparkle:shortVersionString>1.5.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/denzil71/D-Patch/releases/tag/v1.5.1</sparkle:fullReleaseNotesLink>
+      <description sparkle:format="markdown"><![CDATA[**Scans work again**
+
+Fixes scans failing with "unexpected NVD response — configurations.0.nodes missing". NVD published a CVE record with an empty configuration, and D-Patch now reads past it instead of stopping.]]></description>
+      <enclosure url="https://github.com/denzil71/D-Patch/releases/download/v1.5.1/D-Patch-1.5.1.dmg" length="5051588" type="application/octet-stream" sparkle:edSignature="1keni+al0n9O06WqY6ZMGWjuPV4nOHuXyJE0qFr1pmw1rTk6tpHG/nEMInUlaVZZKUyhMrMprjM5dOf6JsTtCA=="/>
+    </item>
+    <item>
       <title>D-Patch 1.5.0</title>
       <pubDate>Thu, 10 Dec 2026 16:42:01 +0000</pubDate>
       <sparkle:version>28</sparkle:version>
