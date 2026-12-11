@@ -148,9 +148,14 @@ final class MemoryKeyStore: KeyStore {
         let backup = admin("Backup")
         let server = server()
         try await server.start(admins: [office.peer, backup.peer])
-        let port = try #require(server.port)
-        try await server.start(admins: [backup.peer], port: port)
+        // Restarted with the office admin removed, as the agent does when sharing.plist changes.
+        // (On a new port: the old one may not be free again yet.)
+        try await server.start(admins: [backup.peer])
         defer { server.stop() }
+        let still = NetworkClient(adminKey: backup.key)
+        let c = try await still.connect(to: try endpoint(server), mac: macPeer)
+        #expect(try await still.request(.status, on: c).status != nil)
+        c.close()
         let client = NetworkClient(adminKey: office.key)
         await #expect(throws: NetworkError.self) {
             let c = try await client.connect(to: try endpoint(server), mac: macPeer, timeout: 5)

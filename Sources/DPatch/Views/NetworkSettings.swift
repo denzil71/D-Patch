@@ -12,77 +12,8 @@ struct NetworkSettings: View {
 
     var body: some View {
         Form {
-            Section {
-                if network.isAdmin {
-                    if let fp = network.adminFingerprint {
-                        LabeledContent("Admin key") {
-                            Text(fp).font(.body.monospaced()).textSelection(.enabled)
-                        }
-                    }
-                    ForEach(network.macs) { mac in
-                        HStack {
-                            Image(systemName: "desktopcomputer")
-                                .foregroundStyle(network.isOnline(mac) ? Color.accentColor : .secondary)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(mac.name)
-                                Text(mac.fingerprint).font(.caption.monospaced()).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("Remove…") { confirmRemove = mac }
-                        }
-                    }
-                    HStack {
-                        Spacer()
-                        Button("Add a Mac…") { addingMac = true }.disabled(FixtureData.isActive)
-                    }
-                } else {
-                    Text(
-                        "A network admin's copy of D-Patch can see the scan and audit results of the Macs that share with it, on the same network. Only this copy can: it holds the admin key."
-                    )
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Spacer()
-                        Button("Become a Network Admin") {
-                            do { try network.becomeAdmin() } catch { self.error = error.localizedDescription }
-                        }
-                    }
-                }
-            } header: {
-                Text("Network admin")
-            } footer: {
-                Footnote(
-                    "The admin key is kept in your login Keychain. Read-only: an admin can see results, but can't scan, update or change anything on another Mac."
-                )
-            }
-
-            Section {
-                if network.sharedWith.isEmpty {
-                    Text("This Mac isn't shared with anyone.").foregroundStyle(.secondary)
-                }
-                ForEach(network.sharedWith) { admin in
-                    HStack {
-                        Image(systemName: "person.badge.key")
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(admin.name)
-                            Text(admin.fingerprint).font(.caption.monospaced()).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Stop Sharing…") { confirmStop = admin }
-                    }
-                }
-                HStack {
-                    Spacer()
-                    Button("Share This Mac with an Admin…") { sharing = true }
-                        .disabled(FixtureData.isActive || network.sharedWith.count >= SharingConfig.maxAdmins)
-                }
-            } header: {
-                Text("Share this Mac")
-            } footer: {
-                Footnote(
-                    "An admin it's shared with can see this Mac's last scan and audit while you're logged in, and nothing else. Changing who it's shared with asks for an administrator password."
-                )
-            }
+            adminSection
+            shareSection
         }
         .formStyle(.grouped)
         .frame(width: 520)
@@ -121,6 +52,83 @@ struct NetworkSettings: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(error ?? "")
+        }
+    }
+
+    private var adminSection: some View {
+        Section {
+            if network.isAdmin {
+                if let fp = network.adminFingerprint {
+                    LabeledContent("Admin key") {
+                        Text(fp).font(.body.monospaced()).textSelection(.enabled)
+                    }
+                }
+                ForEach(network.macs) { mac in
+                    HStack {
+                        Image(systemName: "desktopcomputer")
+                            .foregroundStyle(network.isOnline(mac) ? Color.accentColor : .secondary)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(mac.name)
+                            Text(mac.fingerprint).font(.caption.monospaced()).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Remove…") { confirmRemove = mac }
+                    }
+                }
+                HStack {
+                    Spacer()
+                    Button("Add a Mac…") { addingMac = true }.disabled(FixtureData.isActive)
+                }
+            } else {
+                Text(
+                    "A network admin's copy of D-Patch can see the scan and audit results of the Macs that share with it, on the same network. Only this copy can: it holds the admin key."
+                )
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Spacer()
+                    Button("Become a Network Admin") {
+                        do { try network.becomeAdmin() } catch { self.error = error.localizedDescription }
+                    }
+                }
+            }
+        } header: {
+            Text("Network admin")
+        } footer: {
+            Footnote(
+                "The admin key is kept in your login Keychain. Read-only: an admin can see results, but can't scan, update or change anything on another Mac."
+            )
+        }
+
+    }
+
+    private var shareSection: some View {
+        Section {
+            if network.sharedWith.isEmpty {
+                Text("This Mac isn't shared with anyone.").foregroundStyle(.secondary)
+            }
+            ForEach(network.sharedWith) { admin in
+                HStack {
+                    Image(systemName: "person.badge.key")
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(admin.name)
+                        Text(admin.fingerprint).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Stop Sharing…") { confirmStop = admin }
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Share This Mac with an Admin…") { sharing = true }
+                    .disabled(FixtureData.isActive || network.sharedWith.count >= SharingConfig.maxAdmins)
+            }
+        } header: {
+            Text("Share this Mac")
+        } footer: {
+            Footnote(
+                "An admin it's shared with can see this Mac's last scan and audit while you're logged in, and nothing else. Changing who it's shared with asks for an administrator password."
+            )
         }
     }
 }

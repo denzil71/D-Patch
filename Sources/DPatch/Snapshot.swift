@@ -73,14 +73,7 @@
                     contentRect: NSRect(x: 0, y: 0, width: 360, height: 320), styleMask: [.titled], backing: .buffered,
                     defer: false)
                 window.contentView = host
-                RunLoop.main.run(until: Date().addingTimeInterval(1.0))
-                host.setFrameSize(host.fittingSize)
-                host.layoutSubtreeIfNeeded()
-                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-                    host.cacheDisplay(in: host.bounds, to: rep)
-                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
-                    print("Wrote \(path)")
-                }
+                writeFitted(host, to: path)
                 return
             }
             if args.contains("--settings") || args.contains("--network-settings") {
@@ -91,14 +84,7 @@
                     contentRect: NSRect(x: 0, y: 0, width: 480, height: 700), styleMask: [.titled], backing: .buffered,
                     defer: false)
                 window.contentView = host
-                RunLoop.main.run(until: Date().addingTimeInterval(1.0))
-                host.setFrameSize(host.fittingSize)
-                host.layoutSubtreeIfNeeded()
-                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-                    host.cacheDisplay(in: host.bounds, to: rep)
-                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
-                    print("Wrote \(path)")
-                }
+                writeFitted(host, to: path)
                 return
             }
             // The patch sheet sizes itself (it takes most of its parent window), so fit the window
@@ -122,6 +108,20 @@
             if args.contains("--patch-sheet") { host.setFrameSize(host.fittingSize) }
             host.layoutSubtreeIfNeeded()
 
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            print("Wrote \(path)")
+        }
+    }
+
+    extension Snapshot {
+        /// Lets the view lay out, fits the view to its content and writes it as a PNG.
+        @MainActor
+        fileprivate static func writeFitted(_ host: NSView, to path: String) {
+            RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+            host.setFrameSize(host.fittingSize)
+            host.layoutSubtreeIfNeeded()
             guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
             host.cacheDisplay(in: host.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
