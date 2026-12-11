@@ -222,7 +222,9 @@ struct NVDCVE: Decodable {
         var versionEndExcluding: String?
     }
     struct Node: Decodable { var cpeMatch: [CPEMatch]? }
-    struct Configuration: Decodable { var nodes: [Node] }
+    /// `nodes` is optional because NVD sometimes publishes an empty configuration (`{}`), as it
+    /// did for CVE-2026-148066 in December 2026; requiring it failed the whole scan.
+    struct Configuration: Decodable { var nodes: [Node]? }
     struct Affected: Decodable {
         struct Data: Decodable {
             struct V: Decodable {
@@ -264,7 +266,7 @@ extension CVERecord {
         let sev = m?.cvssData.baseSeverity.flatMap(Severity.init(rawValue:)) ?? .unscored
 
         var ranges = Set<ProductRange>()
-        for node in (c.configurations ?? []).flatMap(\.nodes) {
+        for node in (c.configurations ?? []).flatMap({ $0.nodes ?? [] }) {
             for m in node.cpeMatch ?? [] where m.vulnerable {
                 if let r = Self.range(cpe: m) { ranges.insert(r) }
             }
