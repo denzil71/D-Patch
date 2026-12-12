@@ -3,3 +3,6 @@ build/
 .swiftpm/
 .DS_Store
 dist/
+
+# The website is kept separately (see website/README.md), not in this repository.
+website/
