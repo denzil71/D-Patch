@@ -6,6 +6,8 @@ struct NetworkPeer: Codable, Hashable, Identifiable {
     /// The Curve25519 public key, raw (32 bytes).
     var publicKey: Data
     var addedAt: Date
+    /// True for an admin key from a configuration profile (MDM): it can't be removed in D-Patch.
+    var managed: Bool?
 
     var id: String { fingerprint }
     var fingerprint: String { NetworkKeys.fingerprint(of: publicKey) }
@@ -28,10 +30,74 @@ enum SharingConfig {
         var admins: [NetworkPeer]
     }
 
-    static func admins(at url: URL = url) -> [NetworkPeer] {
+    /// Every admin key this Mac is shared with: those from a configuration profile, then those
+    /// added by pairing.
+    static func admins(at url: URL = url, managed: [NetworkPeer] = managedAdmins()) -> [NetworkPeer] {
+        let added = fileAdmins(at: url).filter { peer in !managed.contains { $0.publicKey == peer.publicKey } }
+        return managed + added
+    }
+
+    /// The admin keys added by pairing, in sharing.plist.
+    static func fileAdmins(at url: URL = url) -> [NetworkPeer] {
         guard let data = try? Data(contentsOf: url) else { return [] }
         let decoder = PropertyListDecoder()
         return (try? decoder.decode(File.self, from: data))?.admins.filter { $0.key != nil } ?? []
+    }
+
+    // MARK: Configuration profiles (MDM)
+
+    /// The managed preference (domain com.damonmatthews.dpatch) listing admin keys: an array of
+    /// dictionaries with `Name` and `PublicKey` (the key, base64).
+    static let managedKey = "NetworkAdminKeys"
+
+    /// Admin keys from a configuration profile. Only a forced (managed) value counts: anyone can
+    /// `defaults write` an ordinary preference, which would let a standard user add their own key.
+    static func managedAdmins(_ defaults: UserDefaults = .standard) -> [NetworkPeer] {
+        guard defaults.objectIsForced(forKey: managedKey) else { return [] }
+        return parseManaged(defaults.object(forKey: managedKey))
+    }
+
+    static func parseManaged(_ value: Any?) -> [NetworkPeer] {
+        guard let list = value as? [[String: Any]] else { return [] }
+        var seen = Set<Data>()
+        return list.compactMap { entry -> NetworkPeer? in
+            let raw: Data? =
+                (entry["PublicKey"] as? Data)
+                ?? (entry["PublicKey"] as? String).flatMap {
+                    Data(base64Encoded: $0.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+            guard let raw, (try? NetworkKeys.PublicKey(rawRepresentation: raw)) != nil, seen.insert(raw).inserted else {
+                return nil
+            }
+            let name = (entry["Name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Network admin"
+            return NetworkPeer(name: name, publicKey: raw, addedAt: .distantPast, managed: true)
+        }
+    }
+
+    /// A configuration profile that shares Macs with these admin keys, for an MDM to install.
+    /// Unsigned: MDMs sign the profiles they deliver.
+    static func profile(admins: [NetworkPeer], organisation: String) throws -> Data {
+        let payload: [String: Any] = [
+            "PayloadType": "com.damonmatthews.dpatch",
+            "PayloadIdentifier": "com.damonmatthews.dpatch.network.settings",
+            "PayloadUUID": UUID().uuidString,
+            "PayloadVersion": 1,
+            "PayloadDisplayName": "D-Patch network admins",
+            managedKey: admins.map { ["Name": $0.name, "PublicKey": $0.publicKey.base64EncodedString()] },
+        ]
+        let profile: [String: Any] = [
+            "PayloadType": "Configuration",
+            "PayloadIdentifier": "com.damonmatthews.dpatch.network",
+            "PayloadUUID": UUID().uuidString,
+            "PayloadVersion": 1,
+            "PayloadScope": "System",
+            "PayloadDisplayName": "D-Patch: share results with the network admin",
+            "PayloadDescription":
+                "Lets the D-Patch network admins named here see this Mac's D-Patch scan and audit results on the local network, read-only.",
+            "PayloadOrganization": organisation,
+            "PayloadContent": [payload],
+        ]
+        return try PropertyListSerialization.data(fromPropertyList: profile, format: .xml, options: 0)
     }
 
     static func encode(_ admins: [NetworkPeer]) throws -> Data {

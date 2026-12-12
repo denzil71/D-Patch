@@ -48,7 +48,12 @@ final class ShareServer: @unchecked Sendable {
         if advertise {
             listener.service = NWListener.Service(
                 name: name, type: NetworkProtocol.serviceType,
-                txtRecord: NWTXTRecord(["fp": fingerprint, "v": "\(NetworkProtocol.version)"]))
+                // The public key lets an admin whose key came from a configuration profile (so
+                // there was no pairing) connect: it isn't secret, and it only works for that admin.
+                txtRecord: NWTXTRecord([
+                    "fp": fingerprint, "v": "\(NetworkProtocol.version)",
+                    "pk": macKey.publicKey.rawRepresentation.base64EncodedString(),
+                ]))
         }
         listener.newConnectionHandler = { [weak self] connection in self?.handle(connection) }
         self.listener = listener

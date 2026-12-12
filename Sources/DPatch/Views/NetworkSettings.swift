@@ -75,8 +75,33 @@ struct NetworkSettings: View {
                         Button("Remove…") { confirmRemove = mac }
                     }
                 }
+                if !network.discovered.isEmpty {
+                    Text("Found on the network").font(.headline).padding(.top, 4)
+                    ForEach(network.discovered.values.sorted { $0.peer.name < $1.peer.name }) { found in
+                        HStack {
+                            Image(systemName: "desktopcomputer.and.arrow.down").foregroundStyle(Color.accentColor)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(found.peer.name)
+                                Text("Shared with you by a configuration profile")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Text(found.peer.fingerprint).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Add") { network.add(found) }
+                        }
+                    }
+                }
                 HStack {
+                    Button("Export Configuration Profile…") { exportProfile() }
+                        .disabled(network.adminKey == nil)
+                        .help("A profile for your MDM that shares Macs with this admin key, with no pairing")
                     Spacer()
+                    if network.discovered.count > 1 {
+                        Button("Add All \(network.discovered.count)") {
+                            for found in network.discovered.values { network.add(found) }
+                        }
+                    }
                     Button("Add a Mac…") { addingMac = true }.disabled(FixtureData.isActive)
                 }
             } else {
@@ -96,10 +121,26 @@ struct NetworkSettings: View {
             Text("Network admin")
         } footer: {
             Footnote(
-                "The admin key is kept in your login Keychain. Read-only: an admin can see results, but can't scan, update or change anything on another Mac."
+                "The admin key is kept in your login Keychain. Read-only: an admin can see results, but can't scan, update or change anything on another Mac. Macs given the configuration profile by your MDM appear under Found on the network once they've opened D-Patch."
             )
         }
 
+    }
+
+    /// Saves a configuration profile with this admin key, for an MDM to install on many Macs.
+    private func exportProfile() {
+        guard let key = network.adminKey else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "D-Patch network admin.mobileconfig"
+        panel.allowedContentTypes = [.init(filenameExtension: "mobileconfig") ?? .xml]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let admin = NetworkPeer(
+                name: network.adminName, publicKey: key.publicKey.rawRepresentation, addedAt: Date())
+            try SharingConfig.profile(admins: [admin], organisation: network.adminName).write(to: url)
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     private var shareSection: some View {
@@ -115,13 +156,21 @@ struct NetworkSettings: View {
                         Text(admin.fingerprint).font(.caption.monospaced()).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Stop Sharing…") { confirmStop = admin }
+                    if admin.managed == true {
+                        Text("Set by your organisation").font(.callout).foregroundStyle(.secondary)
+                            .help(
+                                "A configuration profile shares this Mac with this admin. Your IT admin can remove it.")
+                    } else {
+                        Button("Stop Sharing…") { confirmStop = admin }
+                    }
                 }
             }
             HStack {
                 Spacer()
                 Button("Share This Mac with an Admin…") { sharing = true }
-                    .disabled(FixtureData.isActive || network.sharedWith.count >= SharingConfig.maxAdmins)
+                    .disabled(
+                        FixtureData.isActive
+                            || network.sharedWith.filter { $0.managed != true }.count >= SharingConfig.maxAdmins)
             }
         } header: {
             Text("Share this Mac")

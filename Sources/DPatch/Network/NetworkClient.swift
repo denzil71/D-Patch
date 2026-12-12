@@ -32,14 +32,28 @@ final class SharedMacBrowser: @unchecked Sendable {
     private let browser = NWBrowser(
         for: .bonjourWithTXTRecord(type: NetworkProtocol.serviceType, domain: nil), using: .tcp)
     private let queue = DispatchQueue(label: "com.damonmatthews.dpatch.browser")
+    /// A shared Mac on the network: where it is, and its public key when it advertises one.
+    struct Found {
+        var name: String
+        var endpoint: NWEndpoint
+        var publicKey: Data?
+    }
+
     /// Called on the main queue with every shared Mac found, by fingerprint.
-    var onChange: (@MainActor ([String: NWEndpoint]) -> Void)?
+    var onChange: (@MainActor ([String: Found]) -> Void)?
 
     func start() {
         browser.browseResultsChangedHandler = { [weak self] results, _ in
-            var found: [String: NWEndpoint] = [:]
+            var found: [String: Found] = [:]
             for result in results {
-                if case .bonjour(let txt) = result.metadata, let fp = txt["fp"] { found[fp] = result.endpoint }
+                guard case .bonjour(let txt) = result.metadata, let fp = txt["fp"] else { continue }
+                var name = fp
+                if case .service(let n, _, _, _) = result.endpoint { name = n }
+                // Only a key that matches the advertised fingerprint is used.
+                let key = txt["pk"].flatMap { Data(base64Encoded: $0) }.flatMap {
+                    NetworkKeys.fingerprint(of: $0) == fp ? $0 : nil
+                }
+                found[fp] = Found(name: name, endpoint: result.endpoint, publicKey: key)
             }
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.onChange?(found) } }
         }

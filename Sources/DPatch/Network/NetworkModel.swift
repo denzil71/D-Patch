@@ -22,6 +22,20 @@ final class NetworkModel: ObservableObject {
     @Published private(set) var reports: [String: MacReport] = [:]
     @Published private(set) var errors: [String: String] = [:]
     @Published private(set) var refreshing: Set<String> = []
+    /// Macs on the network that aren't in the list but answer this admin key: shared with it by a
+    /// configuration profile, so there was no pairing. The admin adds them.
+    @Published private(set) var discovered: [String: Discovered] = [:]
+    /// Unknown Macs already tried since the last full refresh, by fingerprint.
+    private var probed: Set<String> = []
+    /// Unknown Macs on the network and their advertised keys, by fingerprint.
+    private var unknown: [String: SharedMacBrowser.Found] = [:]
+
+    struct Discovered: Identifiable {
+        var peer: NetworkPeer
+        var status: MacStatus
+        var id: String { peer.id }
+    }
+
     /// A Mac asking to be added while Add a Mac is open; answered with `answerPairing`.
     @Published private(set) var pairingRequest: PairingJoin?
 
@@ -76,10 +90,13 @@ final class NetworkModel: ObservableObject {
         browser.onChange = { [weak self] found in
             guard let self else { return }
             let appeared = found.keys.filter { self.endpoints[$0] == nil }
-            self.endpoints = found
+            self.endpoints = found.mapValues(\.endpoint)
+            self.unknown = found.filter { fp, _ in !self.macs.contains { $0.fingerprint == fp } }
+            self.discovered = self.discovered.filter { found[$0.key] != nil }
             for fp in appeared {
                 if let mac = self.macs.first(where: { $0.fingerprint == fp }) { Task { await self.refresh(mac) } }
             }
+            Task { await self.probeUnknown() }
         }
         browser.start()
         self.browser = browser
@@ -92,6 +109,41 @@ final class NetworkModel: ObservableObject {
 
     func refreshAll() async {
         for mac in macs where isOnline(mac) { await refresh(mac) }
+        // A Mac may have been given a profile since it was last tried.
+        probed.removeAll()
+        await probeUnknown()
+    }
+
+    /// Tries each unknown Mac that advertises its key; one that answers this admin key is shared
+    /// with it, and is offered to add.
+    private func probeUnknown() async {
+        guard let adminKey else { return }
+        for (fp, found) in unknown where !probed.contains(fp) && discovered[fp] == nil {
+            guard let key = found.publicKey else { continue }
+            probed.insert(fp)
+            let peer = NetworkPeer(name: found.name, publicKey: key, addedAt: Date())
+            let client = NetworkClient(adminKey: adminKey)
+            guard let connection = try? await client.connect(to: found.endpoint, mac: peer, timeout: 5) else {
+                continue
+            }
+            defer { connection.close() }
+            if let status = try? await client.request(.status, on: connection).status {
+                var named = peer
+                named.name = status.name
+                discovered[fp] = Discovered(peer: named, status: status)
+            }
+        }
+    }
+
+    /// Adds a Mac found on the network to the list.
+    func add(_ found: Discovered) {
+        guard !macs.contains(where: { $0.publicKey == found.peer.publicKey }) else { return }
+        macs.append(found.peer)
+        reports[found.id] = MacReport(status: found.status, lastSeen: Date())
+        discovered[found.id] = nil
+        unknown[found.id] = nil
+        try? EnrolledMacs.save(macs)
+        try? Storage.save(reports, to: Self.reportsURL)
     }
 
     /// Asks one Mac for its status.
@@ -221,7 +273,7 @@ final class NetworkModel: ObservableObject {
         let outcome = try await Pairing.join(
             endpoint, typedFingerprint: typedFingerprint, name: ShareServer.macName, macKey: macKey)
         guard case .accepted(let admin) = outcome else { return outcome }
-        guard let list = SharingConfig.adding(admin, to: SharingConfig.admins()) else {
+        guard let list = SharingConfig.adding(admin, to: SharingConfig.fileAdmins()) else {
             throw SharingError.tooManyAdmins
         }
         try await saveSharing(list)
@@ -229,7 +281,7 @@ final class NetworkModel: ObservableObject {
     }
 
     func stopSharing(with admin: NetworkPeer) async throws {
-        try await saveSharing(SharingConfig.admins().filter { $0.publicKey != admin.publicKey })
+        try await saveSharing(SharingConfig.fileAdmins().filter { $0.publicKey != admin.publicKey })
     }
 
     private func saveSharing(_ list: [NetworkPeer]) async throws {
@@ -284,6 +336,11 @@ final class NetworkModel: ObservableObject {
             ),
         ]
         macs = demo.map(\.0)
+        let found = peer("Library iMac")
+        discovered[found.id] = Discovered(
+            peer: found,
+            status: status(
+                "Library iMac", cves: 6, fixable: 5, critical: 1, exploited: 0, rec: 1, top: "Turn on FileVault"))
         reports = Dictionary(
             uniqueKeysWithValues: demo.map {
                 (

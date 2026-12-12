@@ -262,3 +262,59 @@ final class MemoryKeyStore: KeyStore {
         #expect(!model.isScanning)
     }
 }
+
+/// Admin keys from a configuration profile (MDM), for sharing many Macs without pairing.
+@Suite struct ManagedSharingTests {
+    private func key() -> Data { NetworkKeys.PrivateKey().publicKey.rawRepresentation }
+
+    @Test func readsKeysAsBase64OrData() {
+        let a = key()
+        let b = key()
+        let admins = SharingConfig.parseManaged([
+            ["Name": "IT", "PublicKey": a.base64EncodedString()],
+            ["PublicKey": b],
+            ["Name": "Broken", "PublicKey": "not a key"],
+            ["Name": "Twice", "PublicKey": a.base64EncodedString()],
+        ])
+        #expect(admins.map(\.publicKey) == [a, b])
+        #expect(admins.map(\.name) == ["IT", "Network admin"])
+        #expect(admins.allSatisfy { $0.managed == true })
+        #expect(SharingConfig.parseManaged("nonsense").isEmpty)
+    }
+
+    @Test func ignoresAPreferenceThatIsntManaged() throws {
+        // Anyone can write an ordinary preference; only one forced by a profile counts.
+        let suite = "dpatch-test-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set([["Name": "Me", "PublicKey": key().base64EncodedString()]], forKey: SharingConfig.managedKey)
+        #expect(SharingConfig.managedAdmins(defaults).isEmpty)
+    }
+
+    @Test func combinesManagedAndPairedAdminsWithoutDuplicates() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("sharing-\(UUID()).plist")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let shared = key()
+        let paired = NetworkPeer(name: "Office", publicKey: key(), addedAt: Date())
+        let pairedToo = NetworkPeer(name: "IT (paired)", publicKey: shared, addedAt: Date())
+        try SharingConfig.encode([paired, pairedToo]).write(to: url)
+        let managed = SharingConfig.parseManaged([["Name": "IT", "PublicKey": shared]])
+        let all = SharingConfig.admins(at: url, managed: managed)
+        #expect(all.map(\.name) == ["IT", "Office"])
+        #expect(SharingConfig.fileAdmins(at: url).count == 2)
+    }
+
+    @Test func exportsAProfileThatReadsBack() throws {
+        let admin = NetworkPeer(name: "Damon on Mac mini", publicKey: key(), addedAt: Date())
+        let data = try SharingConfig.profile(admins: [admin], organisation: "Example School")
+        let profile = try #require(
+            try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        #expect(profile["PayloadType"] as? String == "Configuration")
+        #expect(profile["PayloadScope"] as? String == "System")
+        let payload = try #require((profile["PayloadContent"] as? [[String: Any]])?.first)
+        #expect(payload["PayloadType"] as? String == "com.damonmatthews.dpatch")
+        let read = SharingConfig.parseManaged(payload[SharingConfig.managedKey])
+        #expect(read.map(\.publicKey) == [admin.publicKey])
+        #expect(read.first?.name == "Damon on Mac mini")
+    }
+}

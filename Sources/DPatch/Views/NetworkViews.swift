@@ -17,6 +17,15 @@ struct NetworkSidebarSection: View {
                     NetworkMacRow(mac: mac, report: network.reports[mac.id], online: network.isOnline(mac))
                         .tag(SidebarItem.network(mac.id))
                 }
+                if !network.discovered.isEmpty {
+                    let n = network.discovered.count
+                    Label(
+                        "\(n) more Mac\(n == 1 ? "" : "s") found. Add \(n == 1 ? "it" : "them") in Settings › Network.",
+                        systemImage: "plus.circle"
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                }
             }
         }
     }
