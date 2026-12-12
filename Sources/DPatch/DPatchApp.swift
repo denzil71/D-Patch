@@ -10,6 +10,9 @@ enum Main {
         if CommandLine.arguments.contains("--audit") {
             exit(Auditor.runHeadless())
         }
+        if CommandLine.arguments.contains("--serve") {
+            ShareAgent.runHeadless()
+        }
         #if DEBUG
             if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
                 MainActor.assumeIsolated { Snapshot.render(to: CommandLine.arguments[i + 1]) }
@@ -39,8 +42,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         // Keep the scheduled scan pointing at this copy of the app if it was moved.
         if Scheduler.needsRepair { try? Scheduler.apply() }
+        if ShareAgent.needsRepair { try? ShareAgent.apply() }
         // Demo data is for trying the interface, so don't interrupt it with update notices.
         if !FixtureData.isActive { MainActor.assumeIsolated { UpdateChecker.shared.start() } }
+        MainActor.assumeIsolated { NetworkModel.shared.start() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -102,6 +107,11 @@ struct DPatchApp: App {
                 Button("Exploited") { model.sidebar = .exploited }.keyboardShortcut("5")
                 Divider()
             }
+        }
+
+        // Another Mac's results, read-only (network admins).
+        WindowGroup("Network Mac", id: RemoteMacWindow.id, for: String.self) { $fingerprint in
+            if let fingerprint { RemoteMacWindow(fingerprint: fingerprint).frame(minWidth: 1100, minHeight: 600) }
         }
 
         Settings {

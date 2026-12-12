@@ -170,20 +170,25 @@ private struct FixBox: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text((showItem ? "\(finding.item.name): " : "") + (fix == nil ? "No fix yet" : "Update available"))
                     .fontWeight(.semibold)
-                Text(LocalizedStringKey(fix?.explanation ?? finding.noFixExplanation))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    LocalizedStringKey(
+                        (model.isRemote ? fix?.remoteExplanation : fix?.explanation) ?? finding.noFixExplanation)
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
                 if let fix {
                     if let notes = fix.notesLink {
                         Link(notes.title, destination: notes.url).font(.callout)
                     }
-                    Toggle(
-                        "Include in update",
-                        isOn: Binding(get: { model.ticked.contains(fix.key) }, set: { model.setTicked(fix, $0) })
-                    )
-                    .toggleStyle(.checkbox)
-                    .padding(.top, 6)
+                    if !model.isRemote {
+                        Toggle(
+                            "Include in update",
+                            isOn: Binding(get: { model.ticked.contains(fix.key) }, set: { model.setTicked(fix, $0) })
+                        )
+                        .toggleStyle(.checkbox)
+                        .padding(.top, 6)
+                    }
                 }
             }
             Spacer(minLength: 8)
@@ -228,15 +233,17 @@ struct MultiSelection: View {
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 8) {
-                Button {
-                    for e in fixable { model.setTicked(e, true) }
-                } label: {
-                    Label(
-                        fixable.isEmpty ? "Nothing to Update" : "Include \(fixable.count) Fixable in Update",
-                        systemImage: "arrow.up")
+                if !model.isRemote {
+                    Button {
+                        for e in fixable { model.setTicked(e, true) }
+                    } label: {
+                        Label(
+                            fixable.isEmpty ? "Nothing to Update" : "Include \(fixable.count) Fixable in Update",
+                            systemImage: "arrow.up")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(fixable.isEmpty || fixable.allSatisfy(model.isTicked))
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(fixable.isEmpty || fixable.allSatisfy(model.isTicked))
                 Button("Copy CVE IDs") { CVEDetail.copy(entries.map(\.id).joined(separator: "\n")) }
                 Button(entries.count > 10 ? "Open \(entries.count) in NVD…" : "Open in NVD") {
                     if entries.count > 10 { confirmOpen = true } else { openAll() }

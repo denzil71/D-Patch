@@ -1,6 +1,6 @@
 # Plan: Network — an admin's view of the Macs on the local network
 
-Status: stage 1 (spike) done, December 2026. Next: stage 2, sharing and viewing.
+Status: stages 1–3 built, December 2026: sharing and viewing in 1.6.0 beta 1, MDM in 1.6.0 beta 2 (released together as 1.6.0).
 
 ## Goal
 
@@ -62,6 +62,7 @@ Each stage is released on its own.
 1. **Spike.** Prove the risky parts first: TLS-PSK with Network.framework (which TLS version and cipher suite it gives; whether it's forward-secret), Bonjour and the Local Network permission prompt from a LaunchAgent, the firewall's incoming-connections prompt for a signed app, and writing `sharing.plist` with an administrator password. No release.
 2. **Sharing and viewing.** Keys, pairing, the serving agent, the Network sidebar with read-only CVE and audit views, Remove and Stop Sharing, the Overview line, tests with recorded connections, README. *Release 1.6.0.*
 3. **MDM.** Enrol many Macs at once: a configuration profile (`com.damonmatthews.dpatch`, key `NetworkAdminKeys`) supplies the admin public keys, so there's no pairing step. The Mac's key is then made on first launch, and the admin copy picks it up the first time it connects. *Release 1.7.0.*
+   *As built:* each shared Mac also advertises its public key in its Bonjour TXT record (`pk`, checked against `fp`). The admin's copy tries each unknown Mac with that key; one that answers is shared with this admin key and is listed under **Found on the network** for the admin to **Add** (nothing is added automatically, so a device advertising a made-up Mac only gets as far as that list). Only a forced (profile-installed) `NetworkAdminKeys` counts. **Export Configuration Profile…** writes the `.mobileconfig`.
 4. **Later, maybe:** a notification on the admin copy when a Mac on the network gets a new critical or exploited CVE, and a combined Save Report… for all Macs.
 
 ## Spike findings (stage 1)
