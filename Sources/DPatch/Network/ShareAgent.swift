@@ -47,11 +47,12 @@ enum ShareAgent {
         }
     }
 
-    /// True when sharing is on but the agent is missing or points at another copy of the app.
+    /// True when sharing is on but the agent is missing or points at another copy of the app, or
+    /// sharing is off (e.g. a configuration profile was removed) but the agent is still installed.
     static var needsRepair: Bool {
-        guard !SharingConfig.admins().isEmpty, let exe = Bundle.main.executablePath,
-            Scheduler.unsupportedLocation(exe) == nil
-        else { return false }
+        let shared = !SharingConfig.admins().isEmpty
+        if !shared { return FileManager.default.fileExists(atPath: plistURL.path) }
+        guard let exe = Bundle.main.executablePath, Scheduler.unsupportedLocation(exe) == nil else { return false }
         guard let p = NSDictionary(contentsOf: plistURL), let args = p["ProgramArguments"] as? [String] else {
             return true
         }

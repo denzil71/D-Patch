@@ -17,14 +17,22 @@ struct NetworkSidebarSection: View {
                     NetworkMacRow(mac: mac, report: network.reports[mac.id], online: network.isOnline(mac))
                         .tag(SidebarItem.network(mac.id))
                 }
-                if !network.discovered.isEmpty {
-                    let n = network.discovered.count
-                    Label(
-                        "\(n) more Mac\(n == 1 ? "" : "s") found. Add \(n == 1 ? "it" : "them") in Settings › Network.",
-                        systemImage: "plus.circle"
-                    )
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                // Macs shared with this admin by a configuration profile, not added yet.
+                ForEach(network.discovered.values.sorted { $0.peer.name < $1.peer.name }) { found in
+                    HStack {
+                        Label {
+                            Text(found.peer.name).lineLimit(1).foregroundStyle(.secondary)
+                        } icon: {
+                            Image(systemName: "desktopcomputer.and.arrow.down").foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Add") { network.add(found) }
+                            .controlSize(.small)
+                            .help(
+                                "Found on the network: shared with you by a configuration profile. Add it to your list."
+                            )
+                    }
+                    .selectionDisabled()
                 }
             }
         }
