@@ -30,8 +30,10 @@ enum SoftwareHealthChecks {
         guard dependents.isEmpty else {
             return ("Keep \(name) while these installed packages depend on it: \(listed(dependents)).", nil)
         }
-        return ("Homebrew found no installed dependents. Remove \(name) once you've moved anything else that uses it.",
-            "brew uninstall \(name)")
+        return (
+            "Nothing installed depends on \(name), so you can remove it once you've switched over.",
+            "brew uninstall \(name)"
+        )
     }
 
     /// App bundles in /Applications and ~/Applications (D-Patch itself left out).
@@ -113,7 +115,9 @@ extension SoftwareHealthChecks {
         }
         if let mac = await runner.run("/usr/bin/sw_vers", ["-productVersion"]), mac.status == 0 {
             tracked.append(
-                Tracked(name: "macOS", brewTarget: nil, version: mac.text, product: "macos", cycle: cycle(mac.text, parts: 1)))
+                Tracked(
+                    name: "macOS", brewTarget: nil, version: mac.text, product: "macos",
+                    cycle: cycle(mac.text, parts: 1)))
         }
         let cmd = "endoflife.date/api/<product>.json"
         var results: [AuditResult] = []
@@ -242,7 +246,8 @@ extension SoftwareHealthChecks {
                 steps.append(removal.step)
                 command = removal.command
             } else {
-                steps.append("Homebrew's dependency lookup only accepts formulae.")
+                steps.append("Remove once you no longer need it.")
+                command = "brew uninstall --cask \(name)"
             }
             results.append(
                 AuditResult(

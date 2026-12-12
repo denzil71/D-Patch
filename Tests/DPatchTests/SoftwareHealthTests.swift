@@ -25,7 +25,7 @@ private let brewJSON = """
       {"name": "icu4c@78", "installed": [{"version": "78.3"}], "deprecated": true, "deprecation_reason": "versioned_formula", "disabled": false},
       {"name": "old-tool", "installed": [{"version": "1.0"}], "deprecated": true, "disabled": true, "disable_reason": "unmaintained", "deprecation_replacement_formula": "new-tool"},
       {"name": "jq", "installed": [{"version": "1.7.1"}], "deprecated": false, "disabled": false}
-    ], "casks": []}
+    ], "casks": [{"token": "old-app", "deprecated": true}]}
     """
 
 @Suite struct SoftwareHealthTests {
@@ -79,7 +79,9 @@ private let brewJSON = """
         #expect(byID["deprecated:old-tool"]?.command == "brew uninstall old-tool")
         #expect(byID["deprecated:icu4c@78"]?.command == nil)
         #expect(byID["deprecated:icu4c@78"]?.steps.contains { $0.contains("couldn't check") } == true)
-        #expect(byID.count == 2)
+        #expect(byID["deprecated:old-app"]?.steps.last == "Remove once you no longer need it.")
+        #expect(byID["deprecated:old-app"]?.command == "brew uninstall --cask old-app")
+        #expect(byID.count == 3)
     }
 
     @Test func notarizationTellsUnsignedFromSignedFromUnconfirmed() async {
