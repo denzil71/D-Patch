@@ -6,6 +6,20 @@
     <description>D-Patch updates</description>
     <language>en</language>
     <item>
+      <title>D-Patch 1.5.2</title>
+      <pubDate>Sat, 12 Dec 2026 14:58:03 +0000</pubDate>
+      <sparkle:version>30</sparkle:version>
+      <sparkle:shortVersionString>1.5.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/denzil71/D-Patch/releases/tag/v1.5.2</sparkle:fullReleaseNotesLink>
+      <description sparkle:format="markdown"><![CDATA[**Safer advice on removing old Homebrew packages**
+
+The security audit now checks whether anything installed depends on an end-of-life or deprecated Homebrew formula before suggesting you remove it. If something does, it lists what, and doesn't offer the uninstall command; deprecated casks get brew uninstall --cask.
+
+Thanks to Stripes (https://github.com/mkt95) for this fix.]]></description>
+      <enclosure url="https://github.com/denzil71/D-Patch/releases/download/v1.5.2/D-Patch-1.5.2.dmg" length="5058868" type="application/octet-stream" sparkle:edSignature="bKpVXTKZkk8MS+l+KuIw6+873e3s/O58snkimhayrcG5Yf9eRkIeHm9u1u7wny+E5K1/lSvMKznc4CGMi0F8Aw=="/>
+    </item>
+    <item>
       <title>D-Patch 1.5.1</title>
       <pubDate>Fri, 11 Dec 2026 03:27:18 +0000</pubDate>
       <sparkle:version>29</sparkle:version>
