@@ -132,7 +132,7 @@ extension PostQuantumChecks {
 extension PostQuantumChecks {
     static let openSSL = AuditCheck(id: "pqssl", title: "OpenSSL") { runner in
         let cmd = "openssl list -kem-algorithms (Homebrew)"
-        guard let info = await SoftwareHealthChecks.brewInfo(runner),
+        guard let (_, info) = await SoftwareHealthChecks.brewInfo(runner),
             let formulae = info["formulae"] as? [[String: Any]]
         else {
             return AuditResult(
