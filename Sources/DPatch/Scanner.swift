@@ -9,10 +9,16 @@ enum Scanner {
         let result: ScanResult
         if let directory = FixtureData.directory {
             result = try await FixtureData.makeResult(from: directory, progress: progress)
+            // A made-up month of history the first time, so History has something to show. Only for a
+            // demo scan, whose results are kept apart from the real ones (Storage.baseURL).
+            if !FileManager.default.fileExists(atPath: ScanHistory.url.path) {
+                try? Storage.save(ScanHistory.demo(for: result), to: ScanHistory.url)
+            }
         } else {
             result = try await liveScan(progress: progress)
         }
         try Storage.save(result, to: Storage.resultsURL)
+        ScanHistory.record(result)
         DistributedNotificationCenter.default().postNotificationName(
             completedNotification, object: nil,
             userInfo: nil, deliverImmediately: true)
@@ -64,7 +70,7 @@ enum Scanner {
             scannedAt: Date(), lookbackDays: lookback, severities: severities, cvesChecked: cves.count,
             itemsChecked: items.count, findings: findings,
             warnings: warnings + resolver.warnings + checker.warnings + [epssWarning].compactMap { $0 },
-            macOSUpdates: macOSUpdates)
+            macOSUpdates: macOSUpdates, installed: Scanner.versions(items))
     }
 
     /// A CVE that affects the installed version, listed whether or not an update fixes it yet.
@@ -113,6 +119,11 @@ enum Scanner {
         }
         done.wait()
         return status
+    }
+
+    /// Item key → version, for history.
+    static func versions(_ items: [InventoryItem]) -> [String: String] {
+        Dictionary(items.map { ($0.key, $0.version) }) { a, _ in a }
     }
 
     static func notify(_ message: String) {

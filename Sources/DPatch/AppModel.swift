@@ -51,6 +51,8 @@ final class AppModel: ObservableObject {
     @Published var search = ""
     /// The update sheet, when it's open.
     @Published var patchRequest: PatchRequest?
+    /// Every scan's CVEs over time (history.json).
+    @Published var history = ScanHistory.load()
     /// The last security audit, run only when asked.
     @Published var audit: AuditReport? = Storage.load(AuditReport.self, from: Storage.auditURL)
     @Published var isAuditing = false
@@ -109,6 +111,7 @@ final class AppModel: ObservableObject {
 
     func load() {
         result = Storage.load(ScanResult.self, from: Storage.resultsURL)
+        if !isRemote { history = ScanHistory.load() }
         pruneToResult()
     }
 
@@ -129,6 +132,7 @@ final class AppModel: ObservableObject {
                 let r = try await Scanner.run { msg in Task { @MainActor in self.status = msg } }
                 await MainActor.run {
                     self.result = r
+                    self.history = ScanHistory.load()
                     self.pruneToResult()
                     self.status = ""
                     self.isScanning = false

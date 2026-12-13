@@ -15,6 +15,8 @@ struct ContentView: View {
                 OverviewView()
             } else if model.sidebar == .audit {
                 AuditView()
+            } else if model.sidebar == .history {
+                HistoryView()
             } else if case .network(let fingerprint)? = model.sidebar {
                 NetworkMacView(fingerprint: fingerprint)
             } else {
@@ -81,6 +83,7 @@ struct ContentView: View {
         switch model.sidebar ?? .all {
         case .overview: "Overview"
         case .audit: "Security Audit"
+        case .history: "History"
         case .attention: "Needs Attention"
         case .all: "All CVEs"
         case .fixable: "Fixable Now"
@@ -95,6 +98,10 @@ struct ContentView: View {
         guard let result = model.result else { return "" }
         let view = model.sidebar ?? .all
         if case .network = view { return "" }
+        if view == .history {
+            let fixed = model.history.fixed(inLast: 30).count
+            return "\(fixed) fixed in the last 30 days"
+        }
         if view == .overview {
             return "Last scan \(result.scannedAt.formatted(date: .abbreviated, time: .shortened))"
         }
@@ -109,7 +116,7 @@ struct ContentView: View {
         let cves = "\(n) CVE\(n == 1 ? "" : "s")"
         switch view {
         case .overview, .all: return "\(cves) · \(fixable) fixable now · \(n - fixable) waiting for a fix"
-        case .audit, .network: return ""
+        case .audit, .network, .history: return ""
         case .fixable:
             let updates = Set(inView.flatMap(\.fixes).map(\.key)).count
             return "\(cves) · \(updates) update\(updates == 1 ? "" : "s") available"

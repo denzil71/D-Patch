@@ -80,50 +80,8 @@ struct CVEDetail: View {
             }
 
             Divider()
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 8) {
-                row("Severity") {
-                    Text(
-                        cve.severity == .unscored
-                            ? "Not scored yet by NVD, CISA or the vendor"
-                            : "\(cve.severity.label) — CVSS \(String(format: "%.1f", cve.score))")
-                }
-                if !cve.vector.isEmpty {
-                    row("Vector") {
-                        Text(cve.vector).font(.callout.monospaced()).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                if let e = entry.epss {
-                    row("Exploit likelihood") {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(e.percent) chance of being exploited in the next 30 days")
-                                .foregroundStyle(e.isLikely ? Color.orange : .primary)
-                            Text(
-                                "EPSS score, \(e.rank)\(Self.epssDate(e.date)). [About EPSS](https://www.first.org/epss/)"
-                            )
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                row("Published") { Text(cve.published.formatted(date: .long, time: .shortened)) }
-                row("Affects") {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(entry.findings, id: \.id) { f in
-                            Text(f.item.nameAndVersion + (f.item.path.map { " — \($0)" } ?? ""))
-                        }
-                    }
-                }
-                row("Fixed in") {
-                    Text(Array(Set(entry.findings.map(\.fixedIn))).sorted().joined(separator: "; "))
-                }
-                row("Databases") {
-                    VStack(alignment: .leading, spacing: 5) {
-                        ForEach(entry.databases, id: \.self) { DatabaseLine(cveID: cve.id, record: $0) }
-                    }
-                }
-            }
-            .textSelection(.enabled)
+            detailsGrid(cve)
+                .textSelection(.enabled)
 
             if !cve.references.isEmpty {
                 Divider()
@@ -147,6 +105,64 @@ struct CVEDetail: View {
     private var byline: String {
         let items = entry.items.map(\.nameAndVersion).joined(separator: ", ")
         return "\(items) · published \(entry.cve.published.formatted(date: .long, time: .omitted))"
+    }
+
+    /// Severity, likelihood, dates, what it affects and the databases listing it.
+    private func detailsGrid(_ cve: CVERecord) -> some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 8) {
+            row("Severity") {
+                Text(
+                    cve.severity == .unscored
+                        ? "Not scored yet by NVD, CISA or the vendor"
+                        : "\(cve.severity.label) — CVSS \(String(format: "%.1f", cve.score))")
+            }
+            if !cve.vector.isEmpty {
+                row("Vector") {
+                    Text(cve.vector).font(.callout.monospaced()).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let e = entry.epss {
+                row("Exploit likelihood") {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(e.percent) chance of being exploited in the next 30 days")
+                            .foregroundStyle(e.isLikely ? Color.orange : .primary)
+                        Text(
+                            "EPSS score, \(e.rank)\(Self.epssDate(e.date)). [About EPSS](https://www.first.org/epss/)"
+                        )
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            row("Published") { Text(cve.published.formatted(date: .long, time: .shortened)) }
+            if !model.isRemote,
+                let seen = entry.findings.compactMap({ model.history.firstSeen(cve: cve.id, item: $0.item.key) })
+                    .min()
+            {
+                row("First seen") {
+                    let days = max(0, Calendar.current.dateComponents([.day], from: seen, to: Date()).day ?? 0)
+                    Text(
+                        "\(seen.formatted(date: .long, time: .omitted)) (\(days == 0 ? "today" : HistoryView.days(days) + " ago"))"
+                    )
+                }
+            }
+            row("Affects") {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(entry.findings, id: \.id) { f in
+                        Text(f.item.nameAndVersion + (f.item.path.map { " — \($0)" } ?? ""))
+                    }
+                }
+            }
+            row("Fixed in") {
+                Text(Array(Set(entry.findings.map(\.fixedIn))).sorted().joined(separator: "; "))
+            }
+            row("Databases") {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(entry.databases, id: \.self) { DatabaseLine(cveID: cve.id, record: $0) }
+                }
+            }
+        }
     }
 
     private func row<V: View>(_ label: String, @ViewBuilder _ value: () -> V) -> some View {

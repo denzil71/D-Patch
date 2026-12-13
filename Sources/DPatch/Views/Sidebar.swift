@@ -35,50 +35,7 @@ struct LibrarySidebar: View {
                 ViewRow(title: "Exploited", systemImage: "flame", tint: .orange, count: model.count(.exploited))
                     .tag(SidebarItem.exploited)
             }
-            Section("This Mac") {
-                HStack {
-                    Label {
-                        Text("Security audit")
-                    } icon: {
-                        Image(systemName: "checkmark.shield").foregroundStyle(Color.accentColor)
-                    }
-                    Spacer()
-                    if model.isAuditing {
-                        ProgressView().controlSize(.mini)
-                    } else if let audit = model.audit {
-                        let n = audit.recommendationCount(ignoring: model.ignored)
-                        if n > 0 {
-                            Text("\(n)")
-                                .font(.caption.weight(.bold).monospacedDigit())
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1)
-                                .background(Color.orange, in: Capsule())
-                                .help("\(n) recommendation\(n == 1 ? "" : "s") from the last audit")
-                        } else {
-                            Image(systemName: "checkmark").foregroundStyle(.secondary).help("Nothing to change")
-                        }
-                    } else {
-                        Text("Not run").font(.callout).foregroundStyle(.secondary)
-                    }
-                }
-                .tag(SidebarItem.audit)
-                // An action, not a view: runs the audit from anywhere in the app.
-                if !model.isRemote {
-                    Button {
-                        model.runAudit()
-                    } label: {
-                        Label {
-                            Text(model.isAuditing ? "Auditing…" : "Audit This Mac…")
-                        } icon: {
-                            Image(systemName: "play.circle").foregroundStyle(Color.accentColor)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(model.isAuditing)
-                    .help("Check how this Mac is set up (⇧⌘A)")
-                }
-            }
+            thisMacSection
             if !model.isRemote { NetworkSidebarSection() }
             if !brew.isEmpty {
                 Section("Homebrew") {
@@ -93,6 +50,70 @@ struct LibrarySidebar: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom, spacing: 0) { ScanFooter() }
+    }
+
+    /// The security audit, Audit This Mac… and History.
+    private var thisMacSection: some View {
+        Section("This Mac") {
+            HStack {
+                Label {
+                    Text("Security audit")
+                } icon: {
+                    Image(systemName: "checkmark.shield").foregroundStyle(Color.accentColor)
+                }
+                Spacer()
+                if model.isAuditing {
+                    ProgressView().controlSize(.mini)
+                } else if let audit = model.audit {
+                    let n = audit.recommendationCount(ignoring: model.ignored)
+                    if n > 0 {
+                        Text("\(n)")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.orange, in: Capsule())
+                            .help("\(n) recommendation\(n == 1 ? "" : "s") from the last audit")
+                    } else {
+                        Image(systemName: "checkmark").foregroundStyle(.secondary).help("Nothing to change")
+                    }
+                } else {
+                    Text("Not run").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            .tag(SidebarItem.audit)
+            // An action, not a view: runs the audit from anywhere in the app.
+            if !model.isRemote {
+                Button {
+                    model.runAudit()
+                } label: {
+                    Label {
+                        Text(model.isAuditing ? "Auditing…" : "Audit This Mac…")
+                    } icon: {
+                        Image(systemName: "play.circle").foregroundStyle(Color.accentColor)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isAuditing)
+                .help("Check how this Mac is set up (⇧⌘A)")
+            }
+            if !model.isRemote {
+                HStack {
+                    Label {
+                        Text("History")
+                    } icon: {
+                        Image(systemName: "chart.line.downtrend.xyaxis").foregroundStyle(Color.accentColor)
+                    }
+                    Spacer()
+                    let fixed = model.history.fixed(inLast: 30).count
+                    if fixed > 0 {
+                        Text("\(fixed) fixed").font(.callout).foregroundStyle(.secondary)
+                            .help("\(fixed) CVE\(fixed == 1 ? "" : "s") fixed in the last 30 days")
+                    }
+                }
+                .tag(SidebarItem.history)
+            }
+        }
     }
 }
 

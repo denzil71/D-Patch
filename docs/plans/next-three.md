@@ -1,6 +1,6 @@
 # Plan: exploit likelihood, history, and vendor updates
 
-Status: December 2026. EPSS built for 1.7.0; history and vendor updates to follow. Each is released on its own.
+Status: December 2026. EPSS built for 1.7.0 and history for 1.8.0; vendor updates to follow. Each is released on its own.
 
 ## Principles
 
@@ -27,7 +27,7 @@ The same as the rest of D-Patch:
 
 **Why:** each scan replaces the last, so there's no record of how long a CVE stayed open or how quickly updates went in. Individuals find progress motivating; small organisations get asked to show they patch within N days.
 
-**Data:** `history.json` in D-Patch's folder, updated after each scan (app or scheduled): for each CVE and affected item, when it was **first seen**, and when it was **fixed** (gone from a scan). Nothing leaves the Mac.
+**Data:** `history.json` in D-Patch's folder, updated after each scan (app or scheduled): for each CVE and affected item, when it was **first seen**, and when it **closed**. Nothing leaves the Mac. *As built:* each scan also records every item's version (`ScanResult.installed`), so a closed CVE is **updated** (the version changed), **removed** (the item's gone) or **no longer listed** (neither, e.g. it fell outside the scan's date range); only the first two count as fixed.
 
 **In the app:**
 - **This Mac › History** in the sidebar: a chart of open CVEs over time, then a list of fixed CVEs with how long each was open, and the ones open longest.

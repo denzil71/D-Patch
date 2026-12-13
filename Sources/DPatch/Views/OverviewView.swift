@@ -66,6 +66,23 @@ private struct Hero: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 }
+                // Progress from History: what's been fixed lately, and how quickly.
+                let fixed = model.isRemote ? [] : model.history.fixed(inLast: 30)
+                if !fixed.isEmpty {
+                    Button {
+                        model.sidebar = .history
+                    } label: {
+                        Label(
+                            "Fixed in the last 30 days: \(fixed.count)"
+                                + (ScanHistory.medianDays(fixed).map {
+                                    ", typically within \(HistoryView.days(max($0, 1)))"
+                                } ?? ""),
+                            systemImage: "checkmark.circle")
+                    }
+                    .buttonStyle(.link)
+                    .font(.callout)
+                    .help("Show History")
+                }
             }
             HStack(spacing: 10) {
                 if !model.isRemote {

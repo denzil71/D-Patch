@@ -14,6 +14,8 @@ enum SidebarItem: Hashable {
     case item(String)
     /// This Mac › Security audit.
     case audit
+    /// This Mac › History: CVEs over time.
+    case history
     /// An enrolled Mac in the Network section, by its key's fingerprint (admin copies only).
     case network(String)
 }
@@ -137,7 +139,7 @@ extension SidebarItem {
         case .fixable: entry.isFixable
         case .exploited: entry.isExploited
         case .item(let key): entry.items.contains { $0.key == key }
-        case .audit, .network: false
+        case .audit, .network, .history: false
         }
     }
 }

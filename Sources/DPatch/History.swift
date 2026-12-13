@@ -1,0 +1,199 @@
+import Foundation
+
+/// The record of every scan's CVEs over time (docs/plans/next-three.md), kept in history.json and
+/// updated after each scan, by the app or the scheduled scan. Nothing leaves the Mac.
+struct ScanHistory: Codable {
+    var records: [Record] = []
+    var points: [Point] = []
+
+    /// One CVE on one installed item, from the scan that first found it until it went.
+    struct Record: Codable, Identifiable, Hashable {
+        var cve: String
+        /// `InventoryItem.key`.
+        var item: String
+        var itemName: String
+        var severity: Severity
+        var score: Double
+        /// The item's version when the CVE was first found.
+        var version: String
+        var firstSeen: Date
+        /// The first scan that no longer listed it; nil while it's open.
+        var closed: Date?
+        var resolution: Resolution?
+
+        var id: String { "\(cve)|\(item)|\(firstSeen.timeIntervalSince1970)" }
+        var key: String { "\(cve)|\(item)" }
+        var isOpen: Bool { closed == nil }
+        /// Updated or removed, rather than only dropping out of the scan.
+        var isFixed: Bool { resolution == .updated || resolution == .removed }
+
+        /// Whole days from first seen until closed (or until `now` while open).
+        func daysOpen(now: Date = Date()) -> Int {
+            max(0, Calendar.current.dateComponents([.day], from: firstSeen, to: closed ?? now).day ?? 0)
+        }
+    }
+
+    /// Why a CVE stopped being listed.
+    enum Resolution: String, Codable {
+        /// The item's version changed: an update went in.
+        case updated
+        /// The item isn't installed any more.
+        case removed
+        /// Neither: it fell outside the scan's window or severity levels, or the databases changed.
+        /// Not counted as fixed.
+        case noLongerListed
+
+        var label: String {
+            switch self {
+            case .updated: "Updated"
+            case .removed: "Removed"
+            case .noLongerListed: "No longer listed"
+            }
+        }
+    }
+
+    /// The scan's counts, one per day (a later scan that day replaces it), for the chart.
+    struct Point: Codable, Hashable {
+        var date: Date
+        var open: Int
+        var critical: Int
+        var fixable: Int
+    }
+
+    /// Records closed more than this long ago are dropped, so the file stays small.
+    static let keep: TimeInterval = 2 * 365 * 24 * 60 * 60
+
+    // MARK: Updating
+
+    /// Adds a scan: opens a record for each CVE and item it lists that wasn't open, and closes the
+    /// open ones it doesn't list, saying why from the installed versions.
+    mutating func add(_ result: ScanResult, at date: Date) {
+        let listed = Dictionary(result.findings.map { ("\($0.cve.id)|\($0.item.key)", $0) }) { a, _ in a }
+        let installed = result.installed ?? [:]
+        for i in records.indices where records[i].isOpen && listed[records[i].key] == nil {
+            records[i].closed = date
+            if let now = installed[records[i].item] {
+                records[i].resolution = now == records[i].version ? .noLongerListed : .updated
+            } else {
+                // Scans made before installed versions were recorded can't tell.
+                records[i].resolution = result.installed == nil ? .noLongerListed : .removed
+            }
+        }
+        let open = Set(records.filter(\.isOpen).map(\.key))
+        for (key, f) in listed where !open.contains(key) {
+            records.append(
+                Record(
+                    cve: f.cve.id, item: f.item.key, itemName: f.item.name, severity: f.cve.severity,
+                    score: f.cve.score, version: f.item.version, firstSeen: date))
+        }
+        let cves = Set(result.findings.map(\.cve.id))
+        let point = Point(
+            date: date, open: cves.count,
+            critical: Set(result.findings.filter { $0.cve.severity == .critical }.map(\.cve.id)).count,
+            fixable: Set(result.findings.filter { $0.fix != nil }.map(\.cve.id)).count)
+        if let last = points.last, Calendar.current.isDate(last.date, inSameDayAs: date) {
+            points[points.count - 1] = point
+        } else {
+            points.append(point)
+        }
+        let cutoff = date.addingTimeInterval(-Self.keep)
+        records.removeAll { ($0.closed ?? .distantFuture) < cutoff }
+        points.removeAll { $0.date < cutoff }
+    }
+
+    // MARK: Reading
+
+    var open: [Record] { records.filter(\.isOpen) }
+    var fixed: [Record] { records.filter(\.isFixed).sorted { $0.closed! > $1.closed! } }
+
+    /// When an open CVE on this item was first seen.
+    func firstSeen(cve: String, item: String) -> Date? {
+        records.first { $0.isOpen && $0.cve == cve && $0.item == item }?.firstSeen
+    }
+
+    /// CVEs fixed in the last `days` days.
+    func fixed(inLast days: Int, now: Date = Date()) -> [Record] {
+        let since = now.addingTimeInterval(-Double(days) * 86_400)
+        return fixed.filter { $0.closed! >= since }
+    }
+
+    /// The median number of days fixed CVEs were open, or nil with none fixed.
+    static func medianDays(_ records: [Record]) -> Int? {
+        let days = records.map { $0.daysOpen() }.sorted()
+        guard !days.isEmpty else { return nil }
+        return days.count % 2 == 1 ? days[days.count / 2] : (days[days.count / 2 - 1] + days[days.count / 2]) / 2
+    }
+
+    /// The history as CSV, one row per record, for a spreadsheet or an auditor.
+    func csv(now: Date = Date()) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withFullDate]
+        func field(_ s: String) -> String {
+            s.contains(where: { ",\"\n".contains($0) })
+                ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
+        }
+        var lines = ["cve,item,version,severity,score,first_seen,closed,resolution,days_open"]
+        for r in records.sorted(by: { $0.firstSeen < $1.firstSeen }) {
+            lines.append(
+                [
+                    r.cve, field(r.itemName), field(r.version), r.severity.rawValue, String(format: "%.1f", r.score),
+                    f.string(from: r.firstSeen), r.closed.map { f.string(from: $0) } ?? "",
+                    r.resolution?.rawValue ?? "open", String(r.daysOpen(now: now)),
+                ].joined(separator: ","))
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+}
+
+extension ScanHistory {
+    static var url: URL { Storage.base.appendingPathComponent("history.json") }
+
+    static func load() -> ScanHistory { Storage.load(ScanHistory.self, from: url) ?? ScanHistory() }
+
+    /// Adds a scan to the saved history.
+    static func record(_ result: ScanResult) {
+        var history = load()
+        history.add(result, at: result.scannedAt)
+        try? Storage.save(history, to: url)
+    }
+}
+
+extension ScanHistory {
+    /// A made-up month for demo data: today's CVEs found over the last four weeks, a few fixed along
+    /// the way, and a falling count of open CVEs.
+    static func demo(for result: ScanResult, now: Date = Date()) -> ScanHistory {
+        var history = ScanHistory()
+        let day: TimeInterval = 86_400
+        for (i, f) in result.findings.enumerated() {
+            history.records.append(
+                Record(
+                    cve: f.cve.id, item: f.item.key, itemName: f.item.name, severity: f.cve.severity,
+                    score: f.cve.score, version: f.item.version,
+                    firstSeen: now.addingTimeInterval(-Double(3 + (i * 5) % 26) * day)))
+        }
+        let fixed: [(cve: String, item: String, severity: Severity, score: Double, opened: Double, closed: Double)] = [
+            ("CVE-2026-49910", "Google Chrome", .critical, 9.6, 27, 26),
+            ("CVE-2026-49871", "git", .high, 8.1, 25, 22),
+            ("CVE-2026-49855", "Zoom", .high, 7.8, 21, 14),
+            ("CVE-2026-49820", "python@3.13", .medium, 6.5, 18, 17),
+            ("CVE-2026-49802", "macOS", .high, 8.4, 16, 9),
+            ("CVE-2026-49790", "Microsoft Edge", .critical, 9.1, 8, 7),
+        ]
+        for r in fixed {
+            history.records.append(
+                Record(
+                    cve: r.cve, item: "demo:\(r.item)", itemName: r.item, severity: r.severity, score: r.score,
+                    version: "1.0", firstSeen: now.addingTimeInterval(-r.opened * day),
+                    closed: now.addingTimeInterval(-r.closed * day), resolution: .updated))
+        }
+        let total = Set(result.findings.map(\.cve.id)).count
+        for d in stride(from: 28, through: 0, by: -1) {
+            let open = total + d / 3  // nine more four weeks ago, falling to today's count
+            history.points.append(
+                Point(
+                    date: now.addingTimeInterval(-Double(d) * day), open: open, critical: max(2, open / 5),
+                    fixable: max(0, open - 2)))
+        }
+        return history
+    }
+}
