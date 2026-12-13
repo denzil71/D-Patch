@@ -171,21 +171,23 @@ extension ScanHistory {
                     score: f.cve.score, version: f.item.version,
                     firstSeen: now.addingTimeInterval(-Double(3 + (i * 5) % 26) * day)))
         }
-        let fixed: [(cve: String, item: String, severity: Severity, score: Double, opened: Double, closed: Double)] = [
-            ("CVE-2026-49910", "Google Chrome", .critical, 9.6, 27, 26),
-            ("CVE-2026-49871", "git", .high, 8.1, 25, 22),
-            ("CVE-2026-49855", "Zoom", .high, 7.8, 21, 14),
-            ("CVE-2026-49820", "python@3.13", .medium, 6.5, 18, 17),
-            ("CVE-2026-49802", "macOS", .high, 8.4, 16, 9),
-            ("CVE-2026-49790", "Microsoft Edge", .critical, 9.1, 8, 7),
-        ]
-        for r in fixed {
-            history.records.append(
-                Record(
-                    cve: r.cve, item: "demo:\(r.item)", itemName: r.item, severity: r.severity, score: r.score,
-                    version: "1.0", firstSeen: now.addingTimeInterval(-r.opened * day),
-                    closed: now.addingTimeInterval(-r.closed * day), resolution: .updated))
+        // Fixed CVEs: found `opened` days ago, updated `closed` days ago.
+        func fixed(_ cve: String, _ item: String, _ severity: Severity, _ score: Double, opened: Double, closed: Double)
+            -> Record
+        {
+            Record(
+                cve: cve, item: "demo:\(item)", itemName: item, severity: severity, score: score, version: "1.0",
+                firstSeen: now.addingTimeInterval(-opened * day), closed: now.addingTimeInterval(-closed * day),
+                resolution: .updated)
         }
+        history.records += [
+            fixed("CVE-2026-49910", "Google Chrome", .critical, 9.6, opened: 27, closed: 26),
+            fixed("CVE-2026-49871", "git", .high, 8.1, opened: 25, closed: 22),
+            fixed("CVE-2026-49855", "Zoom", .high, 7.8, opened: 21, closed: 14),
+            fixed("CVE-2026-49820", "python@3.13", .medium, 6.5, opened: 18, closed: 17),
+            fixed("CVE-2026-49802", "macOS", .high, 8.4, opened: 16, closed: 9),
+            fixed("CVE-2026-49790", "Microsoft Edge", .critical, 9.1, opened: 8, closed: 7),
+        ]
         let total = Set(result.findings.map(\.cve.id)).count
         for d in stride(from: 28, through: 0, by: -1) {
             let open = total + d / 3  // nine more four weeks ago, falling to today's count
