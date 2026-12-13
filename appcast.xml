@@ -6,6 +6,25 @@
     <description>D-Patch updates</description>
     <language>en</language>
     <item>
+      <title>D-Patch 1.6.0</title>
+      <pubDate>Sun, 13 Dec 2026 08:20:39 +0000</pubDate>
+      <sparkle:version>31</sparkle:version>
+      <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/denzil71/D-Patch/releases/tag/v1.6.0</sparkle:fullReleaseNotesLink>
+      <description sparkle:format="markdown"><![CDATA[**Network: see the Macs on your network**
+
+A network admin's copy of D-Patch can now see the scan and audit results of other Macs on the same network, read-only, without walking to each one.
+
+- Settings › Network › Become a Network Admin, then Add a Mac… shows a code. On each Mac to share, Share This Mac with an Admin… and type it (that Mac's administrator password is needed).
+- Many Macs at once: Export Configuration Profile… and deliver it with your MDM (Jamf, Kandji, Mosyle…). Those Macs appear under Found on the network, with Add.
+- Each Mac appears under Network in the sidebar with its counts; Open Results shows its CVEs and audit in the usual views, read-only.
+- Admin only and local only: a Mac shares only with the admin keys enrolled on it, over an encrypted connection, and nothing goes through a server. A shared Mac always says who it's shared with.
+
+Also includes everything in 1.5.2.]]></description>
+      <enclosure url="https://github.com/denzil71/D-Patch/releases/download/v1.6.0/D-Patch-1.6.0.dmg" length="5414022" type="application/octet-stream" sparkle:edSignature="e1KwcUTqsyqwo8tMNvjZjz2Ib/Z5limuADysvamiC7rjaExM3ZsIo7vp1zEa0i+o7ZBYUt1WZDQgboB0wYB3Bg=="/>
+    </item>
+    <item>
       <title>D-Patch 1.5.2</title>
       <pubDate>Sat, 12 Dec 2026 14:58:03 +0000</pubDate>
       <sparkle:version>30</sparkle:version>
