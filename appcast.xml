@@ -6,6 +6,22 @@
     <description>D-Patch updates</description>
     <language>en</language>
     <item>
+      <title>D-Patch 1.7.0</title>
+      <pubDate>Sun, 13 Dec 2026 13:26:16 +0000</pubDate>
+      <sparkle:version>32</sparkle:version>
+      <sparkle:shortVersionString>1.7.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/denzil71/D-Patch/releases/tag/v1.7.0</sparkle:fullReleaseNotesLink>
+      <description sparkle:format="markdown"><![CDATA[**Know what to fix first, and see your progress**
+
+- Exploit likelihood: each CVE now shows its chance of being exploited in the next 30 days (FIRST's EPSS). CVEs at 10% or more get an orange EPSS marker and join Needs attention, and the list can be sorted by it. D-Patch downloads the daily scores for every CVE, so nothing about your Mac is sent.
+- History: This Mac › History charts open CVEs over time and shows what was fixed and how quickly, the CVEs open longest, and Save as CSV…. Each CVE shows when it was first seen. Only real updates and removals count as fixed.
+- Updates from app developers: for apps installed from their developer's website, D-Patch reads the app's own (Sparkle) update feed, so a CVE fixed there is no longer "No fix yet". Updating opens the app to Check for Updates, with the release notes linked.
+
+All three can be turned off in Settings › CVE Databases.]]></description>
+      <enclosure url="https://github.com/denzil71/D-Patch/releases/download/v1.7.0/D-Patch-1.7.0.dmg" length="5569897" type="application/octet-stream" sparkle:edSignature="fX62sReohhEZ88c4e0oElLlkFdS1UPcwun2ncBi1+JcAErqfIZQZmyrXWUGaf4Gc4VC2T9vSf2xMBnVBp4a2Cg=="/>
+    </item>
+    <item>
       <title>D-Patch 1.6.0</title>
       <pubDate>Sun, 13 Dec 2026 08:20:39 +0000</pubDate>
       <sparkle:version>31</sparkle:version>
