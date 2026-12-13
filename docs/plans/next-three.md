@@ -1,6 +1,6 @@
 # Plan: exploit likelihood, history, and vendor updates
 
-Status: December 2026. Built: EPSS (1.7.0), history (1.8.0) and vendor updates (1.9.0). Each is released on its own.
+Status: released together in 1.7.0 (December 2026): EPSS, history and vendor updates.
 
 ## Principles
 
@@ -11,7 +11,7 @@ The same as the rest of D-Patch:
 - **No accounts, no telemetry.**
 - **Show the evidence.** Every new marker says where it came from.
 
-## 1. Exploit likelihood (EPSS) — 1.7.0
+## 1. Exploit likelihood (EPSS)
 
 **Why:** CVSS says how bad a CVE would be, not how likely it is to be used. CISA's KEV list only marks CVEs already exploited. [EPSS](https://www.first.org/epss/) (from FIRST) scores every CVE daily with the probability it's exploited in the next 30 days, so D-Patch can say what to update first.
 
@@ -23,7 +23,7 @@ The same as the rest of D-Patch:
 - A new sort order, **Exploit likelihood**, and the Overview's "Needs attention" puts the likeliest first.
 - **Settings › CVE Databases › EPSS**, on by default, like KEV.
 
-## 2. History — 1.8.0
+## 2. History
 
 **Why:** each scan replaces the last, so there's no record of how long a CVE stayed open or how quickly updates went in. Individuals find progress motivating; small organisations get asked to show they patch within N days.
 
@@ -36,7 +36,7 @@ The same as the rest of D-Patch:
 - **Save Report…**: the history as Markdown or CSV.
 - History starts from the first scan with this version (earlier scans weren't kept).
 
-## 3. Updates from app vendors — 1.9.0
+## 3. Updates from app vendors
 
 **Why:** an app installed from its vendor's website (not Homebrew or the App Store) only gets a fix in D-Patch if Homebrew happens to have a cask for it. Otherwise its CVEs say **No fix yet**, even when the vendor has shipped one.
 
@@ -51,6 +51,6 @@ The same as the rest of D-Patch:
 
 ## Decisions
 
-- **Release order** is by size: EPSS, then history, then vendor feeds.
+- **One release.** They were built in order of size (EPSS, then history, then vendor feeds) and released together as 1.7.0.
 - **The 10% threshold** for "Likely to be exploited" is a common cut-off. In the 12 December 2026 data, 4.1% of CVEs (17,644 of 425,994) scored 10% or more.
 - **History is local only.** A network admin's view of other Macs' history could follow with network stage 4.

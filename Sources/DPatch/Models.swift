@@ -190,6 +190,6 @@ struct ScanResult: Codable {
     /// macOS updates available when the scan ran, smallest first; nil for scans made before this was recorded.
     var macOSUpdates: [MacOSUpdate]?
     /// Every item checked, by `InventoryItem.key`, with its version, so history can tell an update
-    /// from a CVE that only dropped out of the scan; nil for scans made before 1.8.
+    /// from a CVE that only dropped out of the scan; nil for scans made before 1.7.
     var installed: [String: String]?
 }
