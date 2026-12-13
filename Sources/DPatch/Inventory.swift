@@ -112,7 +112,8 @@ enum Inventory {
         return InventoryItem(
             kind: .app, name: display, version: version,
             aliases: Array(Set(aliases.filter { !$0.isEmpty })).sorted(),
-            vendorHint: vendor, bundleID: bundleID, path: path, isAppStore: isAppStore)
+            vendorHint: vendor, bundleID: bundleID, path: path, isAppStore: isAppStore,
+            updateFeed: (plist["SUFeedURL"] as? String)?.trimmingCharacters(in: .whitespaces))
     }
 }
 

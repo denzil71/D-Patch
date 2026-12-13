@@ -1,6 +1,6 @@
 # Plan: exploit likelihood, history, and vendor updates
 
-Status: December 2026. EPSS built for 1.7.0 and history for 1.8.0; vendor updates to follow. Each is released on its own.
+Status: December 2026. Built: EPSS (1.7.0), history (1.8.0) and vendor updates (1.9.0). Each is released on its own.
 
 ## Principles
 
@@ -47,6 +47,7 @@ The same as the rest of D-Patch:
 - Updating can't be scripted, as with the App Store, so the Update sheet says "Open the app and choose Check for Updates" and **Update** opens it; for a feed with a download link, **Download** opens that page.
 - **Settings › CVE Databases › App developers' update feeds**, on by default, with a note on what's fetched.
 - Apps without a Sparkle feed are unchanged.
+- *As built:* the developer's update is preferred to replacing the app with a Homebrew cask, because it updates the app in place. Feeds are read only for apps with a CVE.
 
 ## Decisions
 

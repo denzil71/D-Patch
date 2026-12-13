@@ -56,7 +56,7 @@ struct InventoryItem: Codable {
 }
 
 enum FixMethod: String, Codable {
-    case brewFormula, brewCask, brewCaskReplace, appStore, softwareUpdate
+    case brewFormula, brewCask, brewCaskReplace, appStore, softwareUpdate, vendor
 }
 
 struct Fix: Codable {
@@ -164,8 +164,13 @@ let macOS = InventoryItem(
     kind: .macos, name: "macOS", version: "26.5", aliases: ["macos", "macosx"], vendorHint: "apple",
     bundleID: "com.apple.macos", path: nil, caskToken: nil, latestVersion: nil)
 
+/// Installed from its developer's website, and updated through its own (Sparkle) feed.
+let iina = app(
+    "IINA", "1.3.5", bundleID: "com.colliderli.iina", path: "/Applications/IINA.app",
+    aliases: ["iina"], vendor: "iina")
+
 let items = [
-    curl, openssl, node, jq, ffmpeg, vlc, firefox, slack, zoom, numbers, keynote, safari, macOS,
+    curl, openssl, node, jq, ffmpeg, vlc, firefox, slack, zoom, numbers, keynote, safari, macOS, iina,
 ]
 
 // MARK: - CVEs and the fixes they should show
@@ -363,6 +368,17 @@ add(
         ranges: [range(vendor: "jqlang", product: "jq", start: "1.6", end: "1.7.1")]),
     jq,
     fix(.brewFormula, "jq", "1.7.1", "Homebrew: upgrade formula jq 1.7.0 → 1.7.1"))
+
+add(
+    cve(
+        "CVE-2026-50019", .high, 7.8, highVector,
+        "IINA's subtitle loader follows a crafted path in a downloaded video's folder, letting a malicious subtitle file run a script.",
+        published: day(12),
+        ranges: [range(vendor: "iina", product: "iina", end: "1.5.0")]),
+    iina,
+    fix(
+        .vendor, "/Applications/IINA.app", "1.5.2", "IINA's developer: update 1.3.5 → 1.5.2 from within the app",
+        notesURL: "https://www.iina.io/release-note/1.5.2.html", notesTitle: "IINA 1.5.2 release notes"))
 
 // MARK: - macOS updates
 

@@ -111,6 +111,11 @@ enum Prefs {
         set { d.set(newValue, forKey: "notifyAfterAutoscan") }
     }
     /// Optional CVE databases to cross-check against (NVD is always used); CISA KEV is on by default.
+    /// Check apps' own (Sparkle) update feeds for fixes (on by default).
+    static var vendorFeeds: Bool {
+        get { d.object(forKey: "vendorFeeds") as? Bool ?? true }
+        set { d.set(newValue, forKey: "vendorFeeds") }
+    }
     /// Download EPSS's exploit-likelihood scores with each scan (on by default).
     static var epssEnabled: Bool {
         get { d.object(forKey: "epssEnabled") as? Bool ?? true }

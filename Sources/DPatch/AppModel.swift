@@ -7,6 +7,7 @@ enum FixKind: String, CaseIterable, Identifiable {
     case homebrew = "Homebrew"
     case appStore = "App Store"
     case apple = "Apple Software Update"
+    case developer = "App developer"
     case none = "No fix yet"
 
     var id: String { rawValue }
@@ -20,6 +21,7 @@ enum FixKind: String, CaseIterable, Identifiable {
         case .brewFormula, .brewCask, .brewCaskReplace: self = .homebrew
         case .appStore: self = .appStore
         case .softwareUpdate: self = .apple
+        case .vendor: self = .developer
         }
     }
 }

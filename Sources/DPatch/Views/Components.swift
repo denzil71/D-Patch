@@ -209,6 +209,7 @@ extension Fix {
         case .brewFormula, .brewCask, .brewCaskReplace: "Homebrew"
         case .appStore: "the App Store"
         case .softwareUpdate: "Apple Software Update"
+        case .vendor: "its developer"
         }
     }
 
@@ -219,6 +220,7 @@ extension Fix {
         case .brewFormula, .brewCask, .brewCaskReplace: return "\(to) in Homebrew"
         case .appStore: return "\(to) in App Store"
         case .softwareUpdate: return "\(to) from Apple"
+        case .vendor: return "\(to) from developer"
         }
     }
 
@@ -230,6 +232,7 @@ extension Fix {
             return "\(to) is in Homebrew. Update it on that Mac with D-Patch."
         case .appStore: return "\(to) is in the Mac App Store. Update it on that Mac."
         case .softwareUpdate: return "Apple Software Update has \(to). Install it on that Mac."
+        case .vendor: return "Its developer has \(to). Update it from within the app on that Mac."
         }
     }
 
@@ -251,6 +254,9 @@ extension Fix {
         case .softwareUpdate:
             return
                 "Apple Software Update has \(to). Include it in the next update; it asks for your administrator password and may restart the Mac."
+        case .vendor:
+            return
+                "Its developer has \(to), found in the app's own update feed. Include it in the next update and D-Patch opens the app: choose Check for Updates in its app menu to install it."
         }
     }
 }

@@ -26,6 +26,12 @@ final class FixResolver {
 
     init(online: Bool = true) { self.online = online }
 
+    /// This Mac's macOS version, for apps' minimum-version requirements in their update feeds.
+    private let macOSVersion: String = {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
+    }()
+
     func fix(for item: InventoryItem, ranges: [ProductRange], references: [String] = []) async -> Fix? {
         guard let installed = Version(item.version) else { return nil }
         func fixes(_ candidate: String?) -> String? {
@@ -68,6 +74,17 @@ final class FixResolver {
                 return await softwareUpdateFix(
                     item, references: references,
                     matching: { $0.localizedCaseInsensitiveContains(item.name) }, fixes)
+            }
+            // The developer's own update first: it updates the app in place, where a Homebrew cask
+            // would replace it.
+            if online, Prefs.vendorFeeds, let feed = item.updateFeed, let path = item.path,
+                let release = await VendorFeeds.latest(feed: feed, macOS: macOSVersion),
+                let to = fixes(release.version)
+            {
+                return Fix(
+                    method: .vendor, target: path, toVersion: to,
+                    summary: "\(item.name)'s developer: update \(item.version) → \(to) from within the app",
+                    notesURL: release.link, notesTitle: release.link == nil ? nil : "\(item.name) \(to) release notes")
             }
             guard let file = item.path.map({ ($0 as NSString).lastPathComponent }),
                 let cask = await caskCatalog()[file], let to = fixes(cask.version)

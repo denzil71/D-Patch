@@ -194,6 +194,7 @@ struct PatchSheet: View {
         case .brewFormula, .brewCask: return "\(versions) · Homebrew"
         case .brewCaskReplace: return "\(versions) · Homebrew, replacing the copy installed outside it"
         case .appStore: return "\(versions) · App Store, finishes there"
+        case .vendor: return "\(versions) · from its developer, finishes in the app"
         case .softwareUpdate:
             // Of two macOS updates, only the newer one runs: it includes the older one's fixes.
             let superseded = included.contains(u.id) && !fixes.contains { $0.key == u.fix.key }
@@ -259,6 +260,13 @@ struct PatchSheet: View {
                     Button("Copy") { CVEDetail.copy(displayScript) }
                         .controlSize(.small)
                         .padding(8)
+                }
+                if fixes.contains(where: { $0.method == .vendor }) {
+                    Text(
+                        "Apps that update themselves can't be updated by a script, so the script opens each one: choose Check for Updates in its app menu to finish."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 if fixes.contains(where: { $0.method == .appStore }) {
                     Text(

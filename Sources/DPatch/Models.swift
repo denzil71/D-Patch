@@ -86,17 +86,21 @@ struct InventoryItem: Codable, Hashable {
     var isAppStore: Bool = false
     /// Homebrew's homepage for a formula or cask, which names its vendor ("github.com/google/brotli").
     var homepage: String?
+    /// The app's Sparkle update feed (`SUFeedURL` in its Info.plist), when it has one.
+    var updateFeed: String?
 
     var key: String { "\(kind.rawValue):\(caskToken ?? bundleID ?? name)" }
 }
 
 enum FixMethod: String, Codable {
     case brewFormula, brewCask, brewCaskReplace, appStore, softwareUpdate
+    /// From the app's developer, through the app's own Sparkle updater; `target` is the app's path.
+    case vendor
 }
 
 struct Fix: Codable, Hashable {
     var method: FixMethod
-    /// Formula name, cask token, App Store ID or softwareupdate label.
+    /// Formula name, cask token, App Store ID, softwareupdate label, or (from the developer) the app's path.
     var target: String
     var toVersion: String
     var summary: String
@@ -108,9 +112,17 @@ struct Fix: Codable, Hashable {
 
     /// Where to read about an Apple update: its own notes, or Apple's index of security releases.
     var notesLink: (url: URL, title: String)? {
-        guard method == .softwareUpdate else { return nil }
-        if let u = notesURL.flatMap(URL.init(string:)) { return (u, notesTitle ?? "Apple security notes") }
-        return URL(string: Self.appleSecurityReleases).map { ($0, "Apple security releases") }
+        switch method {
+        case .softwareUpdate:
+            if let u = notesURL.flatMap(URL.init(string:)) { return (u, notesTitle ?? "Apple security notes") }
+            return URL(string: Self.appleSecurityReleases).map { ($0, "Apple security releases") }
+        case .vendor:
+            // The developer's release notes, from the app's update feed (HTTPS only).
+            guard let u = notesURL.flatMap(URL.init(string:)), u.scheme == "https" else { return nil }
+            return (u, notesTitle ?? "Release notes")
+        default:
+            return nil
+        }
     }
 }
 
