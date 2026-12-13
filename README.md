@@ -2,6 +2,8 @@
 
 A macOS app that checks the software on this Mac against CVEs from the NVD (National Vulnerability Database) and lists the ones that affect it, with the update that fixes each one where there is one. Tick the updates you want and click **Update** to install them.
 
+**Website and download:** https://d-patch.dmtech.org.uk
+
 ## Features
 
 ### Scanning
