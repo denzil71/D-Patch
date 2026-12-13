@@ -56,6 +56,13 @@ enum FixtureData {
             let id = findings[i].cve.id
             findings[i].sources = [SourceChecker.nvdRecord(id)] + (sources[id] ?? [])
         }
+        // Made-up EPSS scores, from epss.json.
+        if Prefs.epssEnabled {
+            let epss =
+                (try? load([String: ExploitLikelihood].self, from: directory.appendingPathComponent("epss.json")))
+                ?? [:]
+            for i in findings.indices { findings[i].epss = epss[findings[i].cve.id] }
+        }
 
         return ScanResult(
             scannedAt: Date(), lookbackDays: 90, severities: Severity.scored, cvesChecked: cves.count,

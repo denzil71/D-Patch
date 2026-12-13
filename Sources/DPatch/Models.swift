@@ -122,6 +122,9 @@ struct Finding: Codable, Identifiable {
     var fix: Fix?
     /// The databases this CVE appears in; nil for scans made before D-Patch recorded them (NVD only).
     var sources: [SourceRecord]?
+    /// How likely the CVE is to be exploited soon (EPSS); nil when EPSS is off, has no score for it,
+    /// or the scan predates it.
+    var epss: ExploitLikelihood?
 
     var id: String { "\(cve.id)|\(item.key)" }
 
@@ -140,6 +143,8 @@ struct Finding: Codable, Identifiable {
 
     /// CISA lists it as exploited in the wild.
     var isKnownExploited: Bool { sources?.contains { $0.source == .kev } ?? false }
+    /// EPSS gives it at least a 10% chance of being exploited in the next 30 days.
+    var isLikelyExploited: Bool { epss?.isLikely ?? false }
 
     /// The only fix is a new major macOS version (26.x -> 27).
     var isMajorUpgrade: Bool {

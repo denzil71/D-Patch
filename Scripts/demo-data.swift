@@ -414,6 +414,22 @@ let sources: [String: [SourceRecord]] = [
     "CVE-2026-50002": [euvd("EUVD-2026-90002")],
 ]
 
+/// Made-up EPSS scores (probability, percentile). CVE-2026-50013 (ffmpeg, high) is likely to be
+/// exploited without being on CISA's list, so it shows the EPSS marker and joins Needs attention.
+struct DemoEPSS: Encodable {
+    let probability: Double
+    let percentile: Double
+    let date: String
+}
+let epss: [String: DemoEPSS] = [
+    "CVE-2026-50001": DemoEPSS(probability: 0.912, percentile: 0.998, date: "2026-12-12"),
+    "CVE-2026-50005": DemoEPSS(probability: 0.437, percentile: 0.982, date: "2026-12-12"),
+    "CVE-2026-50013": DemoEPSS(probability: 0.264, percentile: 0.971, date: "2026-12-12"),
+    "CVE-2026-50010": DemoEPSS(probability: 0.068, percentile: 0.928, date: "2026-12-12"),
+    "CVE-2026-50004": DemoEPSS(probability: 0.031, percentile: 0.861, date: "2026-12-12"),
+    "CVE-2026-50002": DemoEPSS(probability: 0.004, percentile: 0.412, date: "2026-12-12"),
+]
+
 // MARK: - Write
 
 let encoder = JSONEncoder()
@@ -429,6 +445,7 @@ try write(items, to: "inventory.json")
 try write(fixes, to: "fixes.json")
 try write(macOSUpdates, to: "macos-updates.json")
 try write(sources, to: "sources.json")
+try write(epss, to: "epss.json")
 
 let severities = Dictionary(grouping: cves, by: \.severity).mapValues(\.count)
 let counts = Severity.allCases.map { "\(severities[$0] ?? 0) \($0.rawValue.lowercased())" }.joined(separator: ", ")

@@ -182,6 +182,26 @@ struct ExploitedBadge: View {
     }
 }
 
+/// EPSS gives a CVE at least a 10% chance of being exploited in the next 30 days. Not shown for a
+/// CVE already on CISA's exploited list: that says more.
+struct LikelyExploitedBadge: View {
+    var likelihood: ExploitLikelihood
+    var short = false
+
+    var body: some View {
+        Text(short ? "EPSS \(likelihood.percent)" : "\(likelihood.percent) likely exploited")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.orange)
+            .padding(.horizontal, short ? 5 : 7)
+            .padding(.vertical, 2)
+            .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: short ? 4 : 9))
+            .help(
+                "EPSS gives it a \(likelihood.percent) chance of being exploited in the next 30 days, \(likelihood.rank)"
+            )
+            .fixedSize()
+    }
+}
+
 extension Fix {
     /// Where the update comes from: "Homebrew", "the App Store" or "Apple Software Update".
     var sourceName: String {

@@ -136,7 +136,11 @@ private struct NeedsAttention: View {
                                     .lineLimit(1)
                                 Text(
                                     entry.id
-                                        + (entry.isExploited ? " · being exploited in the wild (CISA KEV)" : "")
+                                        + (entry.isExploited
+                                            ? " · being exploited in the wild (CISA KEV)"
+                                            : entry.epss.map {
+                                                $0.isLikely ? " · \($0.percent) likely to be exploited (EPSS)" : ""
+                                            } ?? "")
                                 )
                                 .font(.callout)
                                 .foregroundStyle(.secondary)

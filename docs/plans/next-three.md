@@ -1,6 +1,6 @@
 # Plan: exploit likelihood, history, and vendor updates
 
-Status: planned (December 2026). Three features, each released on its own.
+Status: December 2026. EPSS built for 1.7.0; history and vendor updates to follow. Each is released on its own.
 
 ## Principles
 

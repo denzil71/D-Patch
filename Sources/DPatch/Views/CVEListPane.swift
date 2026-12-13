@@ -161,7 +161,7 @@ private struct ViewBanner: View {
         case .attention:
             title = "Critical, or being exploited"
             text =
-                "CVEs scored Critical, plus any on CISA's Known Exploited Vulnerabilities list. Deal with these first."
+                "CVEs scored Critical, plus any on CISA's Known Exploited Vulnerabilities list or with at least a 10% chance of being exploited in the next 30 days (EPSS). Deal with these first."
             systemImage = "exclamationmark"
             tint = .red
         case .fixable:
@@ -233,7 +233,11 @@ struct CVERow: View {
                     .fontWeight(.semibold)
                     .lineLimit(1)
                     Spacer(minLength: 6)
-                    if entry.isExploited { ExploitedBadge(short: true) }
+                    if entry.isExploited {
+                        ExploitedBadge(short: true)
+                    } else if let e = entry.epss, e.isLikely {
+                        LikelyExploitedBadge(likelihood: e, short: true)
+                    }
                     SeverityCapsule(severity: entry.cve.severity, score: entry.cve.score)
                 }
                 HStack(spacing: 8) {

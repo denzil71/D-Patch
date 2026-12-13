@@ -111,6 +111,11 @@ enum Prefs {
         set { d.set(newValue, forKey: "notifyAfterAutoscan") }
     }
     /// Optional CVE databases to cross-check against (NVD is always used); CISA KEV is on by default.
+    /// Download EPSS's exploit-likelihood scores with each scan (on by default).
+    static var epssEnabled: Bool {
+        get { d.object(forKey: "epssEnabled") as? Bool ?? true }
+        set { d.set(newValue, forKey: "epssEnabled") }
+    }
     static var cveSources: Set<CVESource> {
         get {
             guard let raw = d.string(forKey: "cveSources") else { return [.kev] }

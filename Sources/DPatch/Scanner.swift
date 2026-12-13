@@ -48,6 +48,14 @@ enum Scanner {
         let sources = await checker.records(for: Array(Set(findings.map(\.cve.id))).sorted())
         for i in findings.indices { findings[i].sources = sources[findings[i].cve.id] }
 
+        var epssWarning: String?
+        if Prefs.epssEnabled {
+            progress("Checking how likely each CVE is to be exploited (EPSS)…")
+            let (scores, warning) = await EPSS.scores(for: Set(findings.map(\.cve.id)))
+            for i in findings.indices { findings[i].epss = scores[findings[i].cve.id] }
+            epssWarning = warning
+        }
+
         // Listed at the top whether or not they fix a CVE (softwareupdate's list is loaded once per scan).
         progress("Checking for macOS updates…")
         let macOSUpdates = await resolver.macOSUpdates(installed: items.first { $0.kind == .macos }?.version)
@@ -55,7 +63,8 @@ enum Scanner {
         return ScanResult(
             scannedAt: Date(), lookbackDays: lookback, severities: severities, cvesChecked: cves.count,
             itemsChecked: items.count, findings: findings,
-            warnings: warnings + resolver.warnings + checker.warnings, macOSUpdates: macOSUpdates)
+            warnings: warnings + resolver.warnings + checker.warnings + [epssWarning].compactMap { $0 },
+            macOSUpdates: macOSUpdates)
     }
 
     /// A CVE that affects the installed version, listed whether or not an update fixes it yet.
