@@ -1,6 +1,6 @@
 # Plan: Network — an admin's view of the Macs on the local network
 
-Status: stages 1–3 built, December 2026: sharing and viewing in 1.6.0 beta 1, MDM in 1.6.0 beta 2 (released together as 1.6.0).
+Status: stages 1–3 released in 1.6.0 (December 2026), after two betas: sharing and viewing (beta 1), then MDM (beta 2). Stage 4 is for later.
 
 ## Goal
 
