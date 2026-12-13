@@ -28,7 +28,7 @@
             if let i = args.firstIndex(of: "--view"), let v = args[safe: i + 1] {
                 let views: [String: SidebarItem] = [
                     "attention": .attention, "all": .all, "fixable": .fixable, "exploited": .exploited,
-                    "overview": .overview, "audit": .audit,
+                    "overview": .overview, "audit": .audit, "history": .history,
                 ]
                 if v == "network" {
                     model.sidebar = NetworkModel.shared.macs.first.map { .network($0.id) } ?? .overview

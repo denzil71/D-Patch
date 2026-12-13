@@ -56,7 +56,7 @@ struct InventoryItem: Codable {
 }
 
 enum FixMethod: String, Codable {
-    case brewFormula, brewCask, brewCaskReplace, appStore, softwareUpdate
+    case brewFormula, brewCask, brewCaskReplace, appStore, softwareUpdate, vendor
 }
 
 struct Fix: Codable {
@@ -164,8 +164,13 @@ let macOS = InventoryItem(
     kind: .macos, name: "macOS", version: "26.5", aliases: ["macos", "macosx"], vendorHint: "apple",
     bundleID: "com.apple.macos", path: nil, caskToken: nil, latestVersion: nil)
 
+/// Installed from its developer's website, and updated through its own (Sparkle) feed.
+let iina = app(
+    "IINA", "1.3.5", bundleID: "com.colliderli.iina", path: "/Applications/IINA.app",
+    aliases: ["iina"], vendor: "iina")
+
 let items = [
-    curl, openssl, node, jq, ffmpeg, vlc, firefox, slack, zoom, numbers, keynote, safari, macOS,
+    curl, openssl, node, jq, ffmpeg, vlc, firefox, slack, zoom, numbers, keynote, safari, macOS, iina,
 ]
 
 // MARK: - CVEs and the fixes they should show
@@ -364,6 +369,17 @@ add(
     jq,
     fix(.brewFormula, "jq", "1.7.1", "Homebrew: upgrade formula jq 1.7.0 → 1.7.1"))
 
+add(
+    cve(
+        "CVE-2026-50019", .high, 7.8, highVector,
+        "IINA's subtitle loader follows a crafted path in a downloaded video's folder, letting a malicious subtitle file run a script.",
+        published: day(12),
+        ranges: [range(vendor: "iina", product: "iina", end: "1.5.0")]),
+    iina,
+    fix(
+        .vendor, "/Applications/IINA.app", "1.5.2", "IINA's developer: update 1.3.5 → 1.5.2 from within the app",
+        notesURL: "https://www.iina.io/release-note/1.5.2.html", notesTitle: "IINA 1.5.2 release notes"))
+
 // MARK: - macOS updates
 
 /// What Apple Software Update offers, shown at the top of the list whatever the CVEs.
@@ -414,6 +430,22 @@ let sources: [String: [SourceRecord]] = [
     "CVE-2026-50002": [euvd("EUVD-2026-90002")],
 ]
 
+/// Made-up EPSS scores (probability, percentile). CVE-2026-50013 (ffmpeg, high) is likely to be
+/// exploited without being on CISA's list, so it shows the EPSS marker and joins Needs attention.
+struct DemoEPSS: Encodable {
+    let probability: Double
+    let percentile: Double
+    let date: String
+}
+let epss: [String: DemoEPSS] = [
+    "CVE-2026-50001": DemoEPSS(probability: 0.912, percentile: 0.998, date: "2026-12-12"),
+    "CVE-2026-50005": DemoEPSS(probability: 0.437, percentile: 0.982, date: "2026-12-12"),
+    "CVE-2026-50013": DemoEPSS(probability: 0.264, percentile: 0.971, date: "2026-12-12"),
+    "CVE-2026-50010": DemoEPSS(probability: 0.068, percentile: 0.928, date: "2026-12-12"),
+    "CVE-2026-50004": DemoEPSS(probability: 0.031, percentile: 0.861, date: "2026-12-12"),
+    "CVE-2026-50002": DemoEPSS(probability: 0.004, percentile: 0.412, date: "2026-12-12"),
+]
+
 // MARK: - Write
 
 let encoder = JSONEncoder()
@@ -429,6 +461,7 @@ try write(items, to: "inventory.json")
 try write(fixes, to: "fixes.json")
 try write(macOSUpdates, to: "macos-updates.json")
 try write(sources, to: "sources.json")
+try write(epss, to: "epss.json")
 
 let severities = Dictionary(grouping: cves, by: \.severity).mapValues(\.count)
 let counts = Severity.allCases.map { "\(severities[$0] ?? 0) \($0.rawValue.lowercased())" }.joined(separator: ", ")

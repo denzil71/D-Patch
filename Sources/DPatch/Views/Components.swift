@@ -182,6 +182,26 @@ struct ExploitedBadge: View {
     }
 }
 
+/// EPSS gives a CVE at least a 10% chance of being exploited in the next 30 days. Not shown for a
+/// CVE already on CISA's exploited list: that says more.
+struct LikelyExploitedBadge: View {
+    var likelihood: ExploitLikelihood
+    var short = false
+
+    var body: some View {
+        Text(short ? "EPSS \(likelihood.percent)" : "\(likelihood.percent) likely exploited")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.orange)
+            .padding(.horizontal, short ? 5 : 7)
+            .padding(.vertical, 2)
+            .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: short ? 4 : 9))
+            .help(
+                "EPSS gives it a \(likelihood.percent) chance of being exploited in the next 30 days, \(likelihood.rank)"
+            )
+            .fixedSize()
+    }
+}
+
 extension Fix {
     /// Where the update comes from: "Homebrew", "the App Store" or "Apple Software Update".
     var sourceName: String {
@@ -189,6 +209,7 @@ extension Fix {
         case .brewFormula, .brewCask, .brewCaskReplace: "Homebrew"
         case .appStore: "the App Store"
         case .softwareUpdate: "Apple Software Update"
+        case .vendor: "its developer"
         }
     }
 
@@ -199,6 +220,7 @@ extension Fix {
         case .brewFormula, .brewCask, .brewCaskReplace: return "\(to) in Homebrew"
         case .appStore: return "\(to) in App Store"
         case .softwareUpdate: return "\(to) from Apple"
+        case .vendor: return "\(to) from developer"
         }
     }
 
@@ -210,6 +232,7 @@ extension Fix {
             return "\(to) is in Homebrew. Update it on that Mac with D-Patch."
         case .appStore: return "\(to) is in the Mac App Store. Update it on that Mac."
         case .softwareUpdate: return "Apple Software Update has \(to). Install it on that Mac."
+        case .vendor: return "Its developer has \(to). Update it from within the app on that Mac."
         }
     }
 
@@ -231,6 +254,9 @@ extension Fix {
         case .softwareUpdate:
             return
                 "Apple Software Update has \(to). Include it in the next update; it asks for your administrator password and may restart the Mac."
+        case .vendor:
+            return
+                "Its developer has \(to), found in the app's own update feed. Include it in the next update and D-Patch opens the app: choose Check for Updates in its app menu to install it."
         }
     }
 }

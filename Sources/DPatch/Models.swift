@@ -86,17 +86,21 @@ struct InventoryItem: Codable, Hashable {
     var isAppStore: Bool = false
     /// Homebrew's homepage for a formula or cask, which names its vendor ("github.com/google/brotli").
     var homepage: String?
+    /// The app's Sparkle update feed (`SUFeedURL` in its Info.plist), when it has one.
+    var updateFeed: String?
 
     var key: String { "\(kind.rawValue):\(caskToken ?? bundleID ?? name)" }
 }
 
 enum FixMethod: String, Codable {
     case brewFormula, brewCask, brewCaskReplace, appStore, softwareUpdate
+    /// From the app's developer, through the app's own Sparkle updater; `target` is the app's path.
+    case vendor
 }
 
 struct Fix: Codable, Hashable {
     var method: FixMethod
-    /// Formula name, cask token, App Store ID or softwareupdate label.
+    /// Formula name, cask token, App Store ID, softwareupdate label, or (from the developer) the app's path.
     var target: String
     var toVersion: String
     var summary: String
@@ -108,9 +112,17 @@ struct Fix: Codable, Hashable {
 
     /// Where to read about an Apple update: its own notes, or Apple's index of security releases.
     var notesLink: (url: URL, title: String)? {
-        guard method == .softwareUpdate else { return nil }
-        if let u = notesURL.flatMap(URL.init(string:)) { return (u, notesTitle ?? "Apple security notes") }
-        return URL(string: Self.appleSecurityReleases).map { ($0, "Apple security releases") }
+        switch method {
+        case .softwareUpdate:
+            if let u = notesURL.flatMap(URL.init(string:)) { return (u, notesTitle ?? "Apple security notes") }
+            return URL(string: Self.appleSecurityReleases).map { ($0, "Apple security releases") }
+        case .vendor:
+            // The developer's release notes, from the app's update feed (HTTPS only).
+            guard let u = notesURL.flatMap(URL.init(string:)), u.scheme == "https" else { return nil }
+            return (u, notesTitle ?? "Release notes")
+        default:
+            return nil
+        }
     }
 }
 
@@ -122,6 +134,9 @@ struct Finding: Codable, Identifiable {
     var fix: Fix?
     /// The databases this CVE appears in; nil for scans made before D-Patch recorded them (NVD only).
     var sources: [SourceRecord]?
+    /// How likely the CVE is to be exploited soon (EPSS); nil when EPSS is off, has no score for it,
+    /// or the scan predates it.
+    var epss: ExploitLikelihood?
 
     var id: String { "\(cve.id)|\(item.key)" }
 
@@ -140,6 +155,8 @@ struct Finding: Codable, Identifiable {
 
     /// CISA lists it as exploited in the wild.
     var isKnownExploited: Bool { sources?.contains { $0.source == .kev } ?? false }
+    /// EPSS gives it at least a 10% chance of being exploited in the next 30 days.
+    var isLikelyExploited: Bool { epss?.isLikely ?? false }
 
     /// The only fix is a new major macOS version (26.x -> 27).
     var isMajorUpgrade: Bool {
@@ -172,4 +189,7 @@ struct ScanResult: Codable {
     var warnings: [String]
     /// macOS updates available when the scan ran, smallest first; nil for scans made before this was recorded.
     var macOSUpdates: [MacOSUpdate]?
+    /// Every item checked, by `InventoryItem.key`, with its version, so history can tell an update
+    /// from a CVE that only dropped out of the scan; nil for scans made before 1.7.
+    var installed: [String: String]?
 }

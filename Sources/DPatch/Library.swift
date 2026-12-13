@@ -4,7 +4,7 @@ import Foundation
 enum SidebarItem: Hashable {
     /// The home screen: a summary and what to do next.
     case overview
-    /// Critical, or being exploited.
+    /// Critical, being exploited, or likely to be (EPSS).
     case attention
     case all
     case fixable
@@ -14,6 +14,8 @@ enum SidebarItem: Hashable {
     case item(String)
     /// This Mac › Security audit.
     case audit
+    /// This Mac › History: CVEs over time.
+    case history
     /// An enrolled Mac in the Network section, by its key's fingerprint (admin copies only).
     case network(String)
 }
@@ -23,6 +25,7 @@ enum ListOrder: String, CaseIterable, Identifiable {
     case severity = "Severity"
     case package = "Package"
     case published = "Date Published"
+    case likelihood = "Exploit Likelihood"
 
     var id: String { rawValue }
 }
@@ -47,7 +50,10 @@ struct CVEEntry: Identifiable {
     }
     var isFixable: Bool { findings.contains { $0.fix != nil } }
     var isExploited: Bool { findings.contains(where: \.isKnownExploited) }
-    var needsAttention: Bool { cve.severity == .critical || isExploited }
+    /// EPSS's score, the same for every finding of the CVE.
+    var epss: ExploitLikelihood? { findings.lazy.compactMap(\.epss).first }
+    var isLikelyExploited: Bool { epss?.isLikely ?? false }
+    var needsAttention: Bool { cve.severity == .critical || isExploited || isLikelyExploited }
     var databases: [SourceRecord] { findings[0].databases }
 
     /// "openssl@3, openssl@4": the affected items' names.
@@ -84,6 +90,10 @@ struct CVEEntry: Identifiable {
             return entries.sorted { a, b in
                 a.cve.published == b.cve.published ? bySeverity(a, b) : a.cve.published > b.cve.published
             }
+        case .likelihood:
+            // Known exploited first (they're past "likely"), then by EPSS; unscored last.
+            func key(_ e: CVEEntry) -> Double { e.isExploited ? 2 : e.epss?.probability ?? -1 }
+            return entries.sorted { a, b in key(a) == key(b) ? bySeverity(a, b) : key(a) > key(b) }
         }
     }
 
@@ -129,7 +139,7 @@ extension SidebarItem {
         case .fixable: entry.isFixable
         case .exploited: entry.isExploited
         case .item(let key): entry.items.contains { $0.key == key }
-        case .audit, .network: false
+        case .audit, .network, .history: false
         }
     }
 }

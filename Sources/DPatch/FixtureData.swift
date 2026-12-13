@@ -56,12 +56,20 @@ enum FixtureData {
             let id = findings[i].cve.id
             findings[i].sources = [SourceChecker.nvdRecord(id)] + (sources[id] ?? [])
         }
+        // Made-up EPSS scores, from epss.json.
+        if Prefs.epssEnabled {
+            let epss =
+                (try? load([String: ExploitLikelihood].self, from: directory.appendingPathComponent("epss.json")))
+                ?? [:]
+            for i in findings.indices { findings[i].epss = epss[findings[i].cve.id] }
+        }
 
         return ScanResult(
             scannedAt: Date(), lookbackDays: 90, severities: Severity.scored, cvesChecked: cves.count,
             itemsChecked: items.count, findings: findings,
             warnings: ["Demo data from \(directory.path); Patch Now is disabled."] + resolver.warnings,
-            macOSUpdates: try? load([MacOSUpdate].self, from: directory.appendingPathComponent("macos-updates.json")))
+            macOSUpdates: try? load([MacOSUpdate].self, from: directory.appendingPathComponent("macos-updates.json")),
+            installed: Scanner.versions(items))
     }
 
     private static func load<T: Decodable>(_ type: T.Type, from url: URL) throws -> T {

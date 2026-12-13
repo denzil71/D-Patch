@@ -163,6 +163,8 @@ private struct GeneralSettings: View {
 
 /// NVD (always used) and the optional databases found CVEs are cross-checked against.
 private struct DatabaseSettings: View {
+    @AppStorage("epssEnabled") private var epssEnabled = true
+    @AppStorage("vendorFeeds") private var vendorFeeds = true
     @AppStorage("lookbackDays") private var lookbackDays = 90
     @AppStorage("nvdAPIKey") private var apiKey = ""
     @AppStorage("cveSources") private var sourcesRaw = CVESource.kev.rawValue
@@ -217,6 +219,28 @@ private struct DatabaseSettings: View {
                     help:
                         "Marks CVEs that are being exploited in the wild and puts them in Needs attention. D-Patch downloads CISA's public list."
                 )
+                Toggle(isOn: $epssEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("FIRST Exploit Prediction Scoring System (EPSS)")
+                        Text(
+                            "How likely each CVE is to be exploited in the next 30 days. Those at 10% or more are marked and join Needs attention. D-Patch downloads FIRST's daily list of every CVE's score."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Toggle(isOn: $vendorFeeds) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("App developers' update feeds")
+                        Text(
+                            "For apps installed from their developer's website, D-Patch reads the update feed the app itself uses (Sparkle) to find a newer version that fixes a CVE. Only the developer's public feed is fetched, at most once a day."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 SourceToggle(
                     source: .osv, sends: true, isOn: binding(.osv),
                     help:

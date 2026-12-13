@@ -7,6 +7,7 @@ enum FixKind: String, CaseIterable, Identifiable {
     case homebrew = "Homebrew"
     case appStore = "App Store"
     case apple = "Apple Software Update"
+    case developer = "App developer"
     case none = "No fix yet"
 
     var id: String { rawValue }
@@ -20,6 +21,7 @@ enum FixKind: String, CaseIterable, Identifiable {
         case .brewFormula, .brewCask, .brewCaskReplace: self = .homebrew
         case .appStore: self = .appStore
         case .softwareUpdate: self = .apple
+        case .vendor: self = .developer
         }
     }
 }
@@ -51,6 +53,8 @@ final class AppModel: ObservableObject {
     @Published var search = ""
     /// The update sheet, when it's open.
     @Published var patchRequest: PatchRequest?
+    /// Every scan's CVEs over time (history.json).
+    @Published var history = ScanHistory.load()
     /// The last security audit, run only when asked.
     @Published var audit: AuditReport? = Storage.load(AuditReport.self, from: Storage.auditURL)
     @Published var isAuditing = false
@@ -109,6 +113,7 @@ final class AppModel: ObservableObject {
 
     func load() {
         result = Storage.load(ScanResult.self, from: Storage.resultsURL)
+        if !isRemote { history = ScanHistory.load() }
         pruneToResult()
     }
 
@@ -129,6 +134,7 @@ final class AppModel: ObservableObject {
                 let r = try await Scanner.run { msg in Task { @MainActor in self.status = msg } }
                 await MainActor.run {
                     self.result = r
+                    self.history = ScanHistory.load()
                     self.pruneToResult()
                     self.status = ""
                     self.isScanning = false

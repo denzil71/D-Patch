@@ -80,6 +80,9 @@ enum ScriptGenerator {
                         "# Mac App Store apps can't be updated by a script: open each one's page to finish there")
                 case .softwareUpdate:
                     lines.append("# Apple software updates (needs an administrator password)")
+                case .vendor:
+                    lines.append(
+                        "# Apps that update themselves: open each one, then choose Check for Updates in its menu")
                 }
             }
             lines.append("run " + command(for: fix, brew: "\"$BREW\""))
@@ -121,7 +124,7 @@ enum ScriptGenerator {
                 $0.method == .softwareUpdate && $0.target.hasPrefix("macOS") && $0.target != newest.target
             }
         }
-        let order: [FixMethod] = [.brewFormula, .brewCask, .brewCaskReplace, .appStore, .softwareUpdate]
+        let order: [FixMethod] = [.brewFormula, .brewCask, .brewCaskReplace, .vendor, .appStore, .softwareUpdate]
         fixes.sort { (order.firstIndex(of: $0.method)!, $0.target) < (order.firstIndex(of: $1.method)!, $1.target) }
         return fixes
     }
@@ -149,6 +152,10 @@ enum ScriptGenerator {
                 )
             case .appStore:
                 steps.append("Open **\(name(fix))** in the App Store so you can finish its update to \(to) there.")
+            case .vendor:
+                steps.append(
+                    "Open **\(name(fix))** so you can update it to \(to) from its developer: choose **Check for Updates** in its app menu."
+                )
             case .softwareUpdate:
                 let notes = fix.notesLink.map { " [Read Apple's notes](\($0.url.absoluteString))" } ?? ""
                 steps.append(
@@ -172,6 +179,7 @@ enum ScriptGenerator {
         case .brewCaskReplace: return "\(brew) install --cask --force \(t)"
         case .appStore: return "open \(shellQuote(appStoreURL(fix.target)))"
         case .softwareUpdate: return "sudo /usr/sbin/softwareupdate --install \(t)"
+        case .vendor: return "open \(t)"
         }
     }
 
