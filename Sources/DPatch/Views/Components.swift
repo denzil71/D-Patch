@@ -4,6 +4,7 @@ import SwiftUI
 /// macOS updates Apple Software Update offers, pinned above the CVE list (also when it's empty),
 /// since they're worth installing whether or not a CVE names them.
 struct MacOSUpdatesBanner: View {
+    @EnvironmentObject var model: AppModel
     let updates: [MacOSUpdate]
     static let softwareUpdateSettings = URL(
         string: "x-apple.systempreferences:com.apple.Software-Update-Settings.extension")!
@@ -30,8 +31,11 @@ struct MacOSUpdatesBanner: View {
                 }
             }
             Spacer()
-            Button("Open Software Update") { NSWorkspace.shared.open(Self.softwareUpdateSettings) }
-                .help("Install macOS updates in System Settings › General › Software Update")
+            // Another Mac's updates are installed on that Mac, not here.
+            if !model.isRemote {
+                Button("Open Software Update") { NSWorkspace.shared.open(Self.softwareUpdateSettings) }
+                    .help("Install macOS updates in System Settings › General › Software Update")
+            }
         }
         .font(.callout)
         .padding(.horizontal, 16)
@@ -195,6 +199,17 @@ extension Fix {
         case .brewFormula, .brewCask, .brewCaskReplace: return "\(to) in Homebrew"
         case .appStore: return "\(to) in App Store"
         case .softwareUpdate: return "\(to) from Apple"
+        }
+    }
+
+    /// Where the fix is, for another Mac's results (a network admin's read-only view).
+    var remoteExplanation: String {
+        let to = FixResolver.plain(toVersion)
+        switch method {
+        case .brewFormula, .brewCask, .brewCaskReplace:
+            return "\(to) is in Homebrew. Update it on that Mac with D-Patch."
+        case .appStore: return "\(to) is in the Mac App Store. Update it on that Mac."
+        case .softwareUpdate: return "Apple Software Update has \(to). Install it on that Mac."
         }
     }
 

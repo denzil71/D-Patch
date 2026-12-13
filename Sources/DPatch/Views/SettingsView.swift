@@ -7,6 +7,8 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "gearshape") }
             DatabaseSettings()
                 .tabItem { Label("CVE Databases", systemImage: "square.stack.3d.up") }
+            NetworkSettings()
+                .tabItem { Label("Network", systemImage: "network") }
         }
     }
 }
@@ -285,7 +287,7 @@ private struct Labelled: View {
     }
 }
 
-private struct Footnote: View {
+struct Footnote: View {
     var text: String
 
     init(_ text: String) { self.text = text }

@@ -55,12 +55,16 @@ private struct AuditStart: View {
                         .frame(maxWidth: 360)
                         .padding(.top, 6)
                     } else {
-                        HStack(spacing: 10) {
-                            Button("Run Audit") { model.runAudit() }.buttonStyle(.borderedProminent)
-                            Text("Takes about 15 seconds").font(.callout).foregroundStyle(.secondary)
+                        if model.isRemote {
+                            Text("This Mac hasn't been audited yet.").font(.callout).foregroundStyle(.secondary)
+                        } else {
+                            HStack(spacing: 10) {
+                                Button("Run Audit") { model.runAudit() }.buttonStyle(.borderedProminent)
+                                Text("Takes about 15 seconds").font(.callout).foregroundStyle(.secondary)
+                            }
+                            .controlSize(.large)
+                            .padding(.top, 6)
                         }
-                        .controlSize(.large)
-                        .padding(.top, 6)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -130,7 +134,7 @@ private struct AuditList: View {
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 4) {
-                    Button("Run Again") { model.runAudit() }
+                    if !model.isRemote { Button("Run Again") { model.runAudit() } }
                     Button("Save Report…") { model.saveAuditReport() }
                         .help("Save the audit as a Markdown file, to keep or share")
                 }
@@ -291,24 +295,26 @@ private struct AuditDetail: View {
             }
             .textSelection(.enabled)
 
-            Divider()
-            HStack(spacing: 10) {
-                Button(model.rechecking.contains(r.id) ? "Checking…" : "Check Again") { model.recheck(r.id) }
-                    .disabled(model.rechecking.contains(r.id) || model.isAuditing)
-                Text("Made the change? Check Again confirms it without running the whole audit.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                if !passed {
-                    let isIgnored = model.ignored.contains(r.id)
-                    Button(isIgnored ? "Stop Ignoring" : "Ignore This Recommendation") {
-                        model.setIgnored(r.id, !isIgnored)
+            if !model.isRemote {
+                Divider()
+                HStack(spacing: 10) {
+                    Button(model.rechecking.contains(r.id) ? "Checking…" : "Check Again") { model.recheck(r.id) }
+                        .disabled(model.rechecking.contains(r.id) || model.isAuditing)
+                    Text("Made the change? Check Again confirms it without running the whole audit.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    if !passed {
+                        let isIgnored = model.ignored.contains(r.id)
+                        Button(isIgnored ? "Stop Ignoring" : "Ignore This Recommendation") {
+                            model.setIgnored(r.id, !isIgnored)
+                        }
+                        .buttonStyle(.link)
+                        .help(
+                            isIgnored
+                                ? "Count it again in the audit's summary"
+                                : "Move it to Ignored and leave it out of the summary, in this audit and later ones")
                     }
-                    .buttonStyle(.link)
-                    .help(
-                        isIgnored
-                            ? "Count it again in the audit's summary"
-                            : "Move it to Ignored and leave it out of the summary, in this audit and later ones")
                 }
             }
             if model.ignored.contains(r.id) {

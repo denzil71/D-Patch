@@ -26,7 +26,9 @@ struct CVEListPane: View {
                         "D-Patch checks the software on this Mac against known CVEs, at the severity levels chosen in Settings, and lists the ones that affect it, with a fix where one is available."
                     )
                 } actions: {
-                    Button("Scan Now") { model.scan() }.disabled(model.isScanning)
+                    if !model.isRemote {
+                        Button("Scan Now") { model.scan() }.disabled(model.isScanning)
+                    }
                 }
             } else {
                 ListHeader(entries: entries)
@@ -98,7 +100,7 @@ struct CVEListPane: View {
         case .attention: "Nothing needs attention"
         case .fixable: "Nothing to update"
         case .exploited: "Nothing exploited"
-        case .overview, .all, .item, .audit: "No CVEs"
+        case .overview, .all, .item, .audit, .network: "No CVEs"
         }
     }
 }
@@ -112,13 +114,15 @@ private struct ListHeader: View {
         let keys = Set(entries.flatMap(\.fixes).map(\.key))
         let allOn = !keys.isEmpty && keys.isSubset(of: model.ticked)
         HStack(spacing: 8) {
-            Toggle(
-                "Select all fixable",
-                isOn: Binding(get: { allOn }, set: { model.setAllVisible($0) })
-            )
-            .toggleStyle(.checkbox)
-            .disabled(keys.isEmpty)
-            .help("Tick every update for the CVEs listed")
+            if !model.isRemote {
+                Toggle(
+                    "Select all fixable",
+                    isOn: Binding(get: { allOn }, set: { model.setAllVisible($0) })
+                )
+                .toggleStyle(.checkbox)
+                .disabled(keys.isEmpty)
+                .help("Tick every update for the CVEs listed")
+            }
             if model.hiddenUnfixedCount > 0 {
                 Text("· \(model.hiddenUnfixedCount) with no fix hidden")
                     .foregroundStyle(.secondary)
@@ -172,7 +176,7 @@ private struct ViewBanner: View {
                 "CISA has evidence these are being used in real attacks. D-Patch downloads CISA's public list, so nothing about this Mac is sent."
             systemImage = "flame.fill"
             tint = .orange
-        case .overview, .all, .item, .audit:
+        case .overview, .all, .item, .audit, .network:
             return nil
         }
     }
@@ -208,13 +212,15 @@ struct CVERow: View {
             return nil
         }()
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Toggle(
-                "", isOn: Binding(get: { model.isTicked(entry) }, set: { model.setTicked(entry, $0) })
-            )
-            .toggleStyle(.checkbox)
-            .labelsHidden()
-            .disabled(!entry.isFixable)
-            .help(entry.isFixable ? "Include the update for \(entry.id)" : "No fix published yet")
+            if !model.isRemote {
+                Toggle(
+                    "", isOn: Binding(get: { model.isTicked(entry) }, set: { model.setTicked(entry, $0) })
+                )
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .disabled(!entry.isFixable)
+                .help(entry.isFixable ? "Include the update for \(entry.id)" : "No fix published yet")
+            }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Group {

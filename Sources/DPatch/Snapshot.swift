@@ -8,10 +8,21 @@
     /// `--patch-sheet` renders the Patch sheet for every finding instead (`--show-script` opens its Script section);
     /// `--settings` renders the Settings pane; `--patch-button` the Patch Selected button at several counts. `--show-levels`, `--fix` and `--hide-major` set the list filters.
     enum Snapshot {
+        private static var args0: [String] { CommandLine.arguments }
         @MainActor
         static func render(to path: String) {
             _ = NSApplication.shared
-            let model = AppModel()
+            NetworkModel.shared.start()
+            // --remote shows the results as another Mac's, read-only (as a network admin sees them).
+            let local = AppModel()
+            let model =
+                args0.contains("--remote")
+                ? AppModel(
+                    remote: RemoteMac(
+                        name: "Reception iMac",
+                        status: .make(name: "Reception iMac", result: local.result, audit: local.audit)),
+                    result: local.result, audit: local.audit)
+                : local
             let args = CommandLine.arguments
             // --view attention|all|fixable|exploited|item:<name>, then --select N (the first N CVEs, default 1)
             if let i = args.firstIndex(of: "--view"), let v = args[safe: i + 1] {
@@ -19,7 +30,9 @@
                     "attention": .attention, "all": .all, "fixable": .fixable, "exploited": .exploited,
                     "overview": .overview, "audit": .audit,
                 ]
-                if v.hasPrefix("item:") {
+                if v == "network" {
+                    model.sidebar = NetworkModel.shared.macs.first.map { .network($0.id) } ?? .overview
+                } else if v.hasPrefix("item:") {
                     let name = String(v.dropFirst(5))
                     model.sidebar = model.packages.first { $0.item.name == name }.map { .item($0.id) } ?? .all
                 } else {
@@ -60,30 +73,18 @@
                     contentRect: NSRect(x: 0, y: 0, width: 360, height: 320), styleMask: [.titled], backing: .buffered,
                     defer: false)
                 window.contentView = host
-                RunLoop.main.run(until: Date().addingTimeInterval(1.0))
-                host.setFrameSize(host.fittingSize)
-                host.layoutSubtreeIfNeeded()
-                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-                    host.cacheDisplay(in: host.bounds, to: rep)
-                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
-                    print("Wrote \(path)")
-                }
+                writeFitted(host, to: path)
                 return
             }
-            if args.contains("--settings") {
-                let host = NSHostingView(rootView: SettingsView().background(Color(nsColor: .windowBackgroundColor)))
+            if args.contains("--settings") || args.contains("--network-settings") {
+                let settings =
+                    args.contains("--network-settings") ? AnyView(NetworkSettings()) : AnyView(SettingsView())
+                let host = NSHostingView(rootView: settings.background(Color(nsColor: .windowBackgroundColor)))
                 let window = NSWindow(
                     contentRect: NSRect(x: 0, y: 0, width: 480, height: 700), styleMask: [.titled], backing: .buffered,
                     defer: false)
                 window.contentView = host
-                RunLoop.main.run(until: Date().addingTimeInterval(1.0))
-                host.setFrameSize(host.fittingSize)
-                host.layoutSubtreeIfNeeded()
-                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-                    host.cacheDisplay(in: host.bounds, to: rep)
-                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
-                    print("Wrote \(path)")
-                }
+                writeFitted(host, to: path)
                 return
             }
             // The patch sheet sizes itself (it takes most of its parent window), so fit the window
@@ -107,6 +108,20 @@
             if args.contains("--patch-sheet") { host.setFrameSize(host.fittingSize) }
             host.layoutSubtreeIfNeeded()
 
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            print("Wrote \(path)")
+        }
+    }
+
+    extension Snapshot {
+        /// Lets the view lay out, fits the view to its content and writes it as a PNG.
+        @MainActor
+        fileprivate static func writeFitted(_ host: NSView, to path: String) {
+            RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+            host.setFrameSize(host.fittingSize)
+            host.layoutSubtreeIfNeeded()
             guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
             host.cacheDisplay(in: host.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
