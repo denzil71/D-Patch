@@ -58,11 +58,21 @@ fi
 # Submits a file to Apple's notary service, waits for the verdict and staples the ticket to $2
 # (the submitted file itself unless given). On rejection, prints Apple's log of the problems.
 notarize() {
-    local submit="$1" staple="${2:-$1}" result="$WORK/notary.plist" id status
+    local submit="$1" staple="${2:-$1}" result="$WORK/notary.plist" id="" status="" attempt
     echo "Notarizing $(basename "$staple")…"
-    xcrun notarytool submit "$submit" "${NOTARY_ARGS[@]}" --wait --output-format plist >"$result" || true
-    id=$(/usr/libexec/PlistBuddy -c 'Print :id' "$result" 2>/dev/null || true)
-    status=$(/usr/libexec/PlistBuddy -c 'Print :status' "$result" 2>/dev/null || true)
+    # A submission that never reaches Apple (a dropped connection) leaves no submission ID; try
+    # again, up to three times. PlistBuddy prints its errors on stdout, so only a successful read
+    # counts as an ID.
+    for attempt in 1 2 3; do
+        xcrun notarytool submit "$submit" "${NOTARY_ARGS[@]}" --wait --output-format plist >"$result" || true
+        id=$(/usr/libexec/PlistBuddy -c 'Print :id' "$result" 2>/dev/null) || id=""
+        [[ -n "$id" ]] && break
+        if (( attempt < 3 )); then
+            echo "Couldn't reach the notary service; trying again in 30 seconds…" >&2
+            sleep 30
+        fi
+    done
+    status=$(/usr/libexec/PlistBuddy -c 'Print :status' "$result" 2>/dev/null) || status=""
     if [[ -z "$id" ]]; then
         report_failure "could not submit $(basename "$staple") for notarization"
         echo "Could not submit $(basename "$staple") for notarization" >&2
