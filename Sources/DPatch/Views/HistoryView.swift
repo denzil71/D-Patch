@@ -5,6 +5,9 @@ import SwiftUI
 /// been open longest (docs/plans/next-three.md).
 struct HistoryView: View {
     @EnvironmentObject var model: AppModel
+    /// The chart's scale: linear shows spikes at full size; log keeps a few critical CVEs readable
+    /// beside hundreds of others. Remembered between launches.
+    @AppStorage("historyLogScale") private var logScale = false
 
     var body: some View {
         let history = model.history
@@ -50,16 +53,55 @@ struct HistoryView: View {
     }
 
     private func chart(_ history: ScanHistory) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Open CVEs").font(.headline)
+        let timeline = history.timeline
+        let useLogScale = logScale
+        // Offset log coordinates by one so zero CVEs stays visible at the baseline.
+        let baseline = useLogScale ? 1 : 0
+        let peak = timeline.map(\.open).max() ?? 0
+        let ticks = [0] + sequence(first: 1) { $0 <= peak / 10 ? $0 * 10 : nil }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Open CVEs").font(.headline)
+                Spacer()
+                Picker("Scale", selection: $logScale) {
+                    Text("Linear").tag(false)
+                    Text("Log").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .help(
+                    "Log scale keeps a few critical CVEs readable beside many others; linear shows changes at their true size"
+                )
+            }
             // Every scan that changed anything, at its time, so a spike and its fix on one day both show.
-            Chart(history.timeline, id: \.date) { p in
-                AreaMark(x: .value("Date", p.date), y: .value("CVEs", p.open))
-                    .foregroundStyle(Color.accentColor.opacity(0.18))
-                LineMark(x: .value("Date", p.date), y: .value("CVEs", p.open))
+            Chart(timeline, id: \.date) { p in
+                AreaMark(
+                    x: .value("Date", p.date),
+                    yStart: .value("Baseline", baseline), yEnd: .value("CVEs", p.open + baseline)
+                )
+                .foregroundStyle(Color.accentColor.opacity(0.18))
+                LineMark(x: .value("Date", p.date), y: .value("CVEs", p.open + baseline))
                     .foregroundStyle(by: .value("Series", "All open"))
-                LineMark(x: .value("Date", p.date), y: .value("CVEs", p.critical))
+                    .accessibilityValue("\(p.open)")
+                LineMark(x: .value("Date", p.date), y: .value("CVEs", p.critical + baseline))
                     .foregroundStyle(by: .value("Series", "Critical"))
+                    .accessibilityValue("\(p.critical)")
+            }
+            .chartYScale(domain: baseline...(max(1, peak) + baseline), type: useLogScale ? .log : .linear)
+            .chartYAxis {
+                if useLogScale {
+                    AxisMarks(values: ticks.map { $0 + baseline }) { value in
+                        AxisGridLine()
+                        AxisValueLabel {
+                            if let count = value.as(Int.self) {
+                                Text(count - baseline, format: .number)
+                            }
+                        }
+                    }
+                } else {
+                    AxisMarks()
+                }
             }
             .chartForegroundStyleScale(["All open": Color.accentColor, "Critical": Color.red])
             .frame(height: 200)
