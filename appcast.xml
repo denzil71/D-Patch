@@ -6,6 +6,18 @@
     <description>D-Patch updates</description>
     <language>en</language>
     <item>
+      <title>D-Patch 1.7.1</title>
+      <pubDate>Tue, 15 Dec 2026 09:09:06 +0000</pubDate>
+      <sparkle:version>33</sparkle:version>
+      <sparkle:shortVersionString>1.7.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/denzil71/D-Patch/releases/tag/v1.7.1</sparkle:fullReleaseNotesLink>
+      <description sparkle:format="markdown"><![CDATA[**History keeps a spike that's fixed the same day**
+
+The History chart now shows every scan that changed something, not one point a day. A burst of CVEs that an update clears the same day (such as a macOS update) now shows as a rise and a fall, instead of disappearing. Existing history is drawn this way too: nothing needs converting.]]></description>
+      <enclosure url="https://github.com/denzil71/D-Patch/releases/download/v1.7.1/D-Patch-1.7.1.dmg" length="5571337" type="application/octet-stream" sparkle:edSignature="cSYBl/JIAoKAA5rmu9bk3cRuumSKv7HJAOxsUsW7ObXVaA6GcJvoHJXa4okvQkOGXWwYEI9ROcowJEfK01BbBQ=="/>
+    </item>
+    <item>
       <title>D-Patch 1.7.0</title>
       <pubDate>Sun, 13 Dec 2026 13:26:16 +0000</pubDate>
       <sparkle:version>32</sparkle:version>
