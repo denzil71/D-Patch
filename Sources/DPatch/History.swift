@@ -103,6 +103,21 @@ struct ScanHistory: Codable {
 
     // MARK: Reading
 
+    /// The chart's points: the open and critical CVEs at every scan that changed anything, worked
+    /// out from the records' exact first-seen and closed times, plus the daily points in between.
+    /// So a spike and its fix on the same day both show, though only one point a day is stored.
+    var timeline: [Point] {
+        let times = Set(points.map(\.date) + records.map(\.firstSeen) + records.compactMap(\.closed)).sorted()
+        return times.map { t in
+            let open = records.filter { $0.firstSeen <= t && ($0.closed.map { $0 > t } ?? true) }
+            let stored = points.first { $0.date == t }
+            return Point(
+                date: t, open: Set(open.map(\.cve)).count,
+                critical: Set(open.filter { $0.severity == .critical }.map(\.cve)).count,
+                fixable: stored?.fixable ?? 0)
+        }
+    }
+
     var open: [Record] { records.filter(\.isOpen) }
     var fixed: [Record] { records.filter(\.isFixed).sorted { $0.closed! > $1.closed! } }
 
