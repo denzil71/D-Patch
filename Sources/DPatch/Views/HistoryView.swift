@@ -52,12 +52,13 @@ struct HistoryView: View {
     private func chart(_ history: ScanHistory) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Open CVEs").font(.headline)
-            Chart(history.points, id: \.date) { p in
-                AreaMark(x: .value("Date", p.date, unit: .day), y: .value("CVEs", p.open))
+            // Every scan that changed anything, at its time, so a spike and its fix on one day both show.
+            Chart(history.timeline, id: \.date) { p in
+                AreaMark(x: .value("Date", p.date), y: .value("CVEs", p.open))
                     .foregroundStyle(Color.accentColor.opacity(0.18))
-                LineMark(x: .value("Date", p.date, unit: .day), y: .value("CVEs", p.open))
+                LineMark(x: .value("Date", p.date), y: .value("CVEs", p.open))
                     .foregroundStyle(by: .value("Series", "All open"))
-                LineMark(x: .value("Date", p.date, unit: .day), y: .value("CVEs", p.critical))
+                LineMark(x: .value("Date", p.date), y: .value("CVEs", p.critical))
                     .foregroundStyle(by: .value("Series", "Critical"))
             }
             .chartForegroundStyleScale(["All open": Color.accentColor, "Critical": Color.red])

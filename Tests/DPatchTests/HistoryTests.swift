@@ -88,4 +88,24 @@ import Testing
         #expect(lines.last?.contains("\"Acme, Inc. \"\"Tool\"\"\"") == true)
         #expect(lines.last?.hasSuffix(",updated,2") == true)
     }
+
+    /// A macOS update shows many CVEs in the morning, and installing it clears them the same day: only
+    /// one point a day is stored, but the chart still shows the rise and the fall.
+    @Test func theTimelineKeepsASpikeFixedTheSameDay() {
+        let macOS = item("macOS", "27.2")
+        let jq = item("jq", "1.7")
+        var history = ScanHistory()
+        history.add(scan([finding("CVE-OLD", jq)], installed: [macOS, jq]), at: start)
+        let morning = start + day
+        history.add(
+            scan(
+                [finding("CVE-OLD", jq), finding("CVE-M1", macOS, severity: .critical), finding("CVE-M2", macOS)],
+                installed: [macOS, jq]), at: morning)
+        history.add(scan([finding("CVE-OLD", jq)], installed: [item("macOS", "27.3"), jq]), at: morning + 3600)
+
+        #expect(history.points.map(\.open) == [1, 1])  // the morning point was replaced
+        #expect(history.timeline.map(\.open) == [1, 3, 1])
+        #expect(history.timeline.map(\.critical) == [0, 1, 0])
+        #expect(history.timeline.map(\.date) == [start, morning, morning + 3600])
+    }
 }
