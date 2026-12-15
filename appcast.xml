@@ -6,6 +6,20 @@
     <description>D-Patch updates</description>
     <language>en</language>
     <item>
+      <title>D-Patch 1.7.2</title>
+      <pubDate>Tue, 15 Dec 2026 14:37:22 +0000</pubDate>
+      <sparkle:version>34</sparkle:version>
+      <sparkle:shortVersionString>1.7.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/denzil71/D-Patch/releases/tag/v1.7.2</sparkle:fullReleaseNotesLink>
+      <description sparkle:format="markdown"><![CDATA[**Linear or log scale for the History chart**
+
+The History chart now has a Linear | Log switch. Linear shows changes at their true size; log keeps a few critical CVEs readable beside many others. Your choice is remembered.
+
+Thanks to Stripes (https://github.com/mkt95) for the log scale.]]></description>
+      <enclosure url="https://github.com/denzil71/D-Patch/releases/download/v1.7.2/D-Patch-1.7.2.dmg" length="5589157" type="application/octet-stream" sparkle:edSignature="4jRP3DbWwcj8acejPpmLpAkF8bbUTdAis/3qO5jWPptzi5G1l1B/V8yl1TuzlY2snSVSs6GgvONXIN8M9wLFBA=="/>
+    </item>
+    <item>
       <title>D-Patch 1.7.1</title>
       <pubDate>Tue, 15 Dec 2026 09:09:06 +0000</pubDate>
       <sparkle:version>33</sparkle:version>
