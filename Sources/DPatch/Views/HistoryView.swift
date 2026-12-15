@@ -5,6 +5,9 @@ import SwiftUI
 /// been open longest (docs/plans/next-three.md).
 struct HistoryView: View {
     @EnvironmentObject var model: AppModel
+    /// The chart's scale: linear shows spikes at full size; log keeps a few critical CVEs readable
+    /// beside hundreds of others. Remembered between launches.
+    @AppStorage("historyLogScale") private var logScale = false
 
     var body: some View {
         let history = model.history
@@ -51,13 +54,26 @@ struct HistoryView: View {
 
     private func chart(_ history: ScanHistory) -> some View {
         let timeline = history.timeline
-        let useLogScale = timeline.contains { $0.open - $0.critical > 10 }
+        let useLogScale = logScale
         // Offset log coordinates by one so zero CVEs stays visible at the baseline.
         let baseline = useLogScale ? 1 : 0
         let peak = timeline.map(\.open).max() ?? 0
         let ticks = [0] + sequence(first: 1) { $0 <= peak / 10 ? $0 * 10 : nil }
         return VStack(alignment: .leading, spacing: 8) {
-            Text(useLogScale ? "Open CVEs (log scale)" : "Open CVEs").font(.headline)
+            HStack {
+                Text("Open CVEs").font(.headline)
+                Spacer()
+                Picker("Scale", selection: $logScale) {
+                    Text("Linear").tag(false)
+                    Text("Log").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .help(
+                    "Log scale keeps a few critical CVEs readable beside many others; linear shows changes at their true size"
+                )
+            }
             // Every scan that changed anything, at its time, so a spike and its fix on one day both show.
             Chart(timeline, id: \.date) { p in
                 AreaMark(
