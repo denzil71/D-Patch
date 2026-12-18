@@ -24,7 +24,7 @@ if ! command -v swiftlint >/dev/null; then
     exit 0
 fi
 # SwiftLint loads SourceKit from Xcode; with only the Command Line Tools, point it at theirs.
-if [[ "$(xcode-select -p)" == *CommandLineTools* ]]; then
+if command -v xcode-select >/dev/null && [[ "$(xcode-select -p)" == *CommandLineTools* ]]; then
     export TOOLCHAIN_DIR="${TOOLCHAIN_DIR:-/Library/Developer/CommandLineTools}"
 fi
 # Warnings are reported (as annotations on GitHub) but only errors fail.
