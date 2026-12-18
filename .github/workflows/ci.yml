@@ -16,11 +16,22 @@ concurrency:
 jobs:
   lint:
     name: Format and lint
-    runs-on: macos-26
+    # Linux runners start at once, where macOS ones often queue, and both tools run on Linux.
+    # The Swift image matches the Swift version of the macOS job's Xcode, so formatting agrees.
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    env:
+      SWIFTLINT_VERSION: 0.65.1
+      # SwiftLint's Linux build loads SourceKit from the Swift image.
+      LINUX_SOURCEKIT_LIB_PATH: /usr/lib
     steps:
       - uses: actions/checkout@v7
       - name: Install SwiftLint
-        run: brew install swiftlint
+        run: |
+          apt-get update -qq && apt-get install -y -qq unzip curl > /dev/null
+          curl -fsSL -o /tmp/swiftlint.zip \
+            "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/swiftlint_linux_amd64.zip"
+          unzip -q /tmp/swiftlint.zip -d /usr/local/bin
       - name: Versions
         run: |
           swift --version

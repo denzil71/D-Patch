@@ -158,7 +158,7 @@ Scripts/lint.sh --fix  # reformats the code first, then checks
 
 Formatting follows `.swift-format`; lint rules are in `.swiftlint.yml`. `swift format` comes with the Swift toolchain; SwiftLint is optional locally (`brew install swiftlint`) and is skipped with a note if it isn't installed. SwiftLint warnings are reported but only errors fail.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the format check, lint, tests and a build on every push and pull request, and keeps the built app as a downloadable artifact for 7 days.
+GitHub Actions (`.github/workflows/ci.yml`) runs the format check and lint on Linux (the `swift:6.2` image with SwiftLint's Linux build), and the tests and a build on macOS, on every push and pull request, and keeps the built app as a downloadable artifact for 7 days.
 
 ### Releasing
 
