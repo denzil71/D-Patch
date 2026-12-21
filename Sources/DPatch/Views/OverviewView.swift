@@ -61,7 +61,7 @@ private struct Hero: View {
                     .frame(maxWidth: 480)
                 if model.hiddenUnfixedCount > 0 {
                     Text(
-                        "\(model.hiddenUnfixedCount) more with no fix yet \(model.hiddenUnfixedCount == 1 ? "is" : "are") hidden (Settings › General)."
+                        "\(model.hiddenUnfixedCount) more with no fix yet \(model.hiddenUnfixedCount == 1 ? "is" : "are") hidden (Settings › Display)."
                     )
                     .font(.callout)
                     .foregroundStyle(.secondary)

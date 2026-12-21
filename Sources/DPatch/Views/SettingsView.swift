@@ -1,53 +1,32 @@
 import SwiftUI
 
+/// D-Patch › Settings: one short tab per subject, so each fits even a small screen.
 struct SettingsView: View {
     var body: some View {
         TabView {
-            GeneralSettings()
-                .tabItem { Label("General", systemImage: "gearshape") }
+            ScanSettings()
+                .tabItem { Label("Scanning", systemImage: "clock.arrow.circlepath") }
+            DisplaySettings()
+                .tabItem { Label("Display", systemImage: "list.bullet.rectangle") }
             DatabaseSettings()
-                .tabItem { Label("CVE Databases", systemImage: "square.stack.3d.up") }
+                .tabItem { Label("Databases", systemImage: "square.stack.3d.up") }
             NetworkSettings()
                 .tabItem { Label("Network", systemImage: "network") }
+            UpdateSettings()
+                .tabItem { Label("Updates", systemImage: "arrow.down.circle") }
         }
     }
 }
 
-/// Automatic scan, fixes, severity levels and D-Patch's own updates.
-private struct GeneralSettings: View {
+/// When D-Patch scans by itself, what it tells you about, and the scan after updates.
+struct ScanSettings: View {
     @AppStorage("autoscanEnabled") private var autoscanEnabled = false
     @AppStorage("autoscanHour") private var hour = 9
     @AppStorage("autoscanMinute") private var minute = 0
     @AppStorage("notifyAfterAutoscan") private var notifyNew = true
     @AppStorage("notifyFixAvailable") private var notifyFix = true
     @AppStorage("rescanAfterUpdate") private var rescan = true
-    @AppStorage("severities") private var severitiesRaw = "CRITICAL,HIGH"
-    @AppStorage("showUnfixed") private var showUnfixed = true
-    @AppStorage("dockBadge") private var dockBadge = true
-    @ObservedObject private var updates = UpdateChecker.shared
     @State private var scheduleError: String?
-
-    private var updateStatus: String {
-        guard let version = UpdateChecker.currentVersion else { return "This is a development build." }
-        guard updates.isAvailable else { return "You have D-Patch \(version)." }
-        guard let last = updates.lastCheck else { return "You have D-Patch \(version). Not checked yet." }
-        return "You have D-Patch \(version). Last checked \(last.formatted(.relative(presentation: .named)))."
-    }
-
-    private var selectedSeverities: Set<Severity> {
-        Set(severitiesRaw.split(separator: ",").compactMap { Severity(rawValue: String($0)) })
-    }
-
-    private func severityBinding(_ level: Severity) -> Binding<Bool> {
-        Binding {
-            selectedSeverities.contains(level)
-        } set: { on in
-            var set = selectedSeverities
-            if on { set.insert(level) } else { set.remove(level) }
-            guard !set.isEmpty else { return }
-            severitiesRaw = set.sorted(by: >).map(\.rawValue).joined(separator: ",")
-        }
-    }
 
     private var time: Binding<Date> {
         Binding {
@@ -65,81 +44,29 @@ private struct GeneralSettings: View {
                 Toggle("Scan automatically every day", isOn: $autoscanEnabled)
                 DatePicker("Scan at", selection: time, displayedComponents: .hourAndMinute)
                     .disabled(!autoscanEnabled)
-                Toggle("Notify me when a scan finds something new", isOn: $notifyNew)
-                    .disabled(!autoscanEnabled)
                 if let e = scheduleError {
                     Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.caption)
                 }
             } header: {
                 Text("Automatic scan")
             } footer: {
-                Footnote(
-                    "Runs in the background even when D-Patch is closed. If the Mac is asleep then, the scan runs when it wakes."
-                )
+                Footnote("Runs even when D-Patch is closed. If the Mac is asleep then, it runs when the Mac wakes.")
             }
 
-            Section("Fixes") {
+            Section("Notify me when") {
+                Toggle("A scan finds something new", isOn: $notifyNew)
                 Toggle(isOn: $notifyFix) {
-                    Labelled(
-                        "Notify me when a fix becomes available",
-                        help: "For CVEs that have no fix yet. Checked on every automatic scan.")
+                    Labelled("A fix becomes available", help: "For CVEs that had no fix yet.")
                 }
-                .disabled(!autoscanEnabled)
+            }
+            .disabled(!autoscanEnabled)
+
+            Section {
                 Toggle(isOn: $rescan) {
                     Labelled(
                         "Scan again after updates finish",
                         help: "Confirms the update removed the CVEs it was meant to fix.")
                 }
-            }
-
-            Section {
-                ForEach(Severity.scored.reversed(), id: \.self) { level in
-                    Toggle(isOn: severityBinding(level)) {
-                        HStack(spacing: 6) {
-                            Circle().fill(level.color).frame(width: 8, height: 8)
-                            Text(level.label)
-                        }
-                    }
-                    // At least one level has to stay on.
-                    .disabled(selectedSeverities == [level])
-                }
-                Toggle(isOn: $showUnfixed) {
-                    Labelled(
-                        "Show CVEs with no fix yet",
-                        help:
-                            "When off, they're left out of the list and notifications, and the list header says how many are hidden."
-                    )
-                }
-                Toggle(isOn: $dockBadge) {
-                    Labelled(
-                        "Show the number of CVEs on the Dock icon",
-                        help: "Counts the CVEs listed at the levels above, while D-Patch is open.")
-                }
-            } header: {
-                Text("Severity")
-            } footer: {
-                Footnote(
-                    "Lists CVEs at the levels switched on, plus any no one has scored yet. Every level is downloaded either way, so changes apply from the next scan without downloading again."
-                )
-            }
-
-            Section {
-                Toggle("Check for D-Patch updates automatically", isOn: $updates.automaticallyChecks)
-                    .disabled(!updates.isAvailable)
-                Toggle("Download and install updates automatically", isOn: $updates.automaticallyDownloads)
-                    .disabled(!updates.isAvailable || !updates.automaticallyChecks)
-                HStack {
-                    Text(updateStatus).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Check Now") { updates.check() }
-                        .disabled(!updates.canCheck)
-                }
-            } header: {
-                Text("D-Patch updates")
-            } footer: {
-                Footnote(
-                    "Once a day, D-Patch checks GitHub for a newer version and offers to install it. Updates are signed, and D-Patch checks the signature before installing. Nothing about this Mac is sent."
-                )
             }
         }
         .formStyle(.grouped)
@@ -160,8 +87,103 @@ private struct GeneralSettings: View {
     }
 }
 
+/// Which CVEs the list shows, and the Dock badge.
+struct DisplaySettings: View {
+    @AppStorage("severities") private var severitiesRaw = "CRITICAL,HIGH"
+    @AppStorage("showUnfixed") private var showUnfixed = true
+    @AppStorage("dockBadge") private var dockBadge = true
+
+    private var selectedSeverities: Set<Severity> {
+        Set(severitiesRaw.split(separator: ",").compactMap { Severity(rawValue: String($0)) })
+    }
+
+    private func severityBinding(_ level: Severity) -> Binding<Bool> {
+        Binding {
+            selectedSeverities.contains(level)
+        } set: { on in
+            var set = selectedSeverities
+            if on { set.insert(level) } else { set.remove(level) }
+            guard !set.isEmpty else { return }
+            severitiesRaw = set.sorted(by: >).map(\.rawValue).joined(separator: ",")
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Severity.scored.reversed(), id: \.self) { level in
+                    Toggle(isOn: severityBinding(level)) {
+                        HStack(spacing: 6) {
+                            Circle().fill(level.color).frame(width: 8, height: 8)
+                            Text(level.label)
+                        }
+                    }
+                    // At least one level has to stay on.
+                    .disabled(selectedSeverities == [level])
+                }
+            } header: {
+                Text("Severity levels to list")
+            } footer: {
+                Footnote(
+                    "CVEs no one has scored yet are always listed. Changes apply from the next scan, without downloading again."
+                )
+            }
+
+            Section {
+                Toggle(isOn: $showUnfixed) {
+                    Labelled(
+                        "Show CVEs with no fix yet",
+                        help: "When off, they're left out of the list and notifications; the list says how many.")
+                }
+                Toggle(isOn: $dockBadge) {
+                    Labelled("Show the number of CVEs on the Dock icon", help: "While D-Patch is open.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
+        .settingsPane()
+    }
+}
+
+/// D-Patch's own updates, through Sparkle.
+struct UpdateSettings: View {
+    @ObservedObject private var updates = UpdateChecker.shared
+
+    private var updateStatus: String {
+        guard let version = UpdateChecker.currentVersion else { return "This is a development build." }
+        guard updates.isAvailable else { return "You have D-Patch \(version)." }
+        guard let last = updates.lastCheck else { return "You have D-Patch \(version). Not checked yet." }
+        return "You have D-Patch \(version). Last checked \(last.formatted(.relative(presentation: .named)))."
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Check for updates automatically", isOn: $updates.automaticallyChecks)
+                    .disabled(!updates.isAvailable)
+                Toggle("Download and install updates automatically", isOn: $updates.automaticallyDownloads)
+                    .disabled(!updates.isAvailable || !updates.automaticallyChecks)
+                HStack {
+                    Text(updateStatus).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check Now") { updates.check() }
+                        .disabled(!updates.canCheck)
+                }
+            } footer: {
+                Footnote(
+                    "Once a day, D-Patch checks GitHub for a newer version and offers to install it. Updates are signed, and D-Patch checks the signature before installing. Nothing about this Mac is sent."
+                )
+            }
+        }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
+        .settingsPane()
+    }
+}
+
 /// NVD (always used) and the optional databases found CVEs are cross-checked against.
-private struct DatabaseSettings: View {
+struct DatabaseSettings: View {
     @AppStorage("epssEnabled") private var epssEnabled = true
     @AppStorage("vendorFeeds") private var vendorFeeds = true
     @AppStorage("lookbackDays") private var lookbackDays = 90
@@ -208,7 +230,7 @@ private struct DatabaseSettings: View {
                 }
             } footer: {
                 Footnote(
-                    "The NVD supplies the CVEs and the affected versions that D-Patch matches against this Mac. The key is optional: without one the NVD allows 5 requests per 30 seconds, so the first scan takes a few minutes. [Request a free key](https://nvd.nist.gov/developers/request-an-api-key)"
+                    "Supplies the CVEs D-Patch matches against this Mac. Without a key the first scan takes a few minutes. [Request a free key](https://nvd.nist.gov/developers/request-an-api-key)"
                 )
             }
 
@@ -216,13 +238,13 @@ private struct DatabaseSettings: View {
                 SourceToggle(
                     source: .kev, sends: false, isOn: binding(.kev),
                     help:
-                        "Marks CVEs that are being exploited in the wild and puts them in Needs attention. D-Patch downloads CISA's public list."
+                        "Marks CVEs being exploited in the wild."
                 )
                 Toggle(isOn: $epssEnabled) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("FIRST Exploit Prediction Scoring System (EPSS)")
                         Text(
-                            "How likely each CVE is to be exploited in the next 30 days. Those at 10% or more are marked and join Needs attention. D-Patch downloads FIRST's daily list of every CVE's score."
+                            "Marks CVEs with a 10% or higher chance of being exploited in the next 30 days."
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -233,7 +255,7 @@ private struct DatabaseSettings: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("App developers' update feeds")
                         Text(
-                            "For apps installed from their developer's website, D-Patch reads the update feed the app itself uses (Sparkle) to find a newer version that fixes a CVE. Only the developer's public feed is fetched, at most once a day."
+                            "Finds fixes in the update feeds of apps installed from their developers' websites."
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -243,7 +265,7 @@ private struct DatabaseSettings: View {
                 SourceToggle(
                     source: .osv, sends: true, isOn: binding(.osv),
                     help:
-                        "Google's open-source vulnerability database, which also links each CVE to its GitHub Advisory."
+                        "Links each CVE to its GitHub Advisory."
                 )
                 SourceToggle(
                     source: .euvd, sends: true, isOn: binding(.euvd), help: "The EU's vulnerability database.")
@@ -251,7 +273,7 @@ private struct DatabaseSettings: View {
                 Text("Also check")
             } footer: {
                 Footnote(
-                    "Each CVE in the list shows the databases it appears in. Sources marked “Sends CVE IDs” receive only the IDs of the CVEs found on this Mac; their answers are kept for a day. Changes apply from the next scan."
+                    "Those marked “Sends CVE IDs” are sent only the IDs of CVEs found on this Mac. Changes apply from the next scan."
                 )
             }
         }
@@ -323,31 +345,9 @@ struct Footnote: View {
 }
 
 extension View {
-    /// Sizes a Settings tab to its content, but never taller than the screen.
-    func settingsPane() -> some View { modifier(SettingsPaneSize()) }
-}
-
-/// A Settings tab is as tall as its content, so the window fits it; but on a smaller display that
-/// can be taller than the screen, which left the bottom behind the Dock and the last sections out of
-/// reach. Then the tab is capped at the screen's height and scrolls instead.
-private struct SettingsPaneSize: ViewModifier {
-    /// The screen's usable height, less the window's title bar and tabs.
-    static var maxHeight: CGFloat {
-        #if DEBUG
-            // To check the scrolling layout without a small screen.
-            if let h = ProcessInfo.processInfo.environment["DPATCH_SETTINGS_MAX_HEIGHT"].flatMap(Double.init) {
-                return h
-            }
-        #endif
-        return max(320, (NSScreen.main?.visibleFrame.height ?? 800) - 110)
-    }
-
-    func body(content: Content) -> some View {
-        ViewThatFits(in: .vertical) {
-            content.fixedSize(horizontal: false, vertical: true)
-            content.frame(height: Self.maxHeight)
-        }
-        .frame(width: 520)
-        .frame(maxHeight: Self.maxHeight)
+    /// A Settings tab: a fixed width, and as tall as its content. Tabs are kept short, so each one
+    /// fits even a small screen.
+    func settingsPane() -> some View {
+        frame(width: 520).fixedSize(horizontal: false, vertical: true)
     }
 }
