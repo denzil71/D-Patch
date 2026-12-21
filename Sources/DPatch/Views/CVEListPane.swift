@@ -86,7 +86,7 @@ struct CVEListPane: View {
             ContentUnavailableView(
                 "Nothing to patch", systemImage: "checkmark.shield",
                 description: Text(
-                    "No fixable CVEs here. \(n) CVE\(n == 1 ? "" : "s") with no fix yet \(n == 1 ? "is" : "are") hidden (Settings › General)."
+                    "No fixable CVEs here. \(n) CVE\(n == 1 ? "" : "s") with no fix yet \(n == 1 ? "is" : "are") hidden (Settings › Display)."
                 ))
         } else {
             ContentUnavailableView(
@@ -126,7 +126,7 @@ private struct ListHeader: View {
             if model.hiddenUnfixedCount > 0 {
                 Text("· \(model.hiddenUnfixedCount) with no fix hidden")
                     .foregroundStyle(.secondary)
-                    .help("Show them with Settings › General › Show CVEs with no fix yet")
+                    .help("Show them with Settings › Display › Show CVEs with no fix yet")
             }
             Spacer()
             Text("Sorted by \(model.order.rawValue.lowercased())").foregroundStyle(.secondary)

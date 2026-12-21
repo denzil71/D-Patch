@@ -76,9 +76,16 @@
                 writeFitted(host, to: path)
                 return
             }
-            if args.contains("--settings") || args.contains("--network-settings") {
+            if args.contains("--settings") || args.contains("--network-settings") || args.contains("--settings-tab") {
+                // --settings-tab scanning|display|databases|network|updates draws one tab on its own.
+                let tabs: [String: AnyView] = [
+                    "scanning": AnyView(ScanSettings()), "display": AnyView(DisplaySettings()),
+                    "databases": AnyView(DatabaseSettings()), "network": AnyView(NetworkSettings()),
+                    "updates": AnyView(UpdateSettings()),
+                ]
+                let tab = args.firstIndex(of: "--settings-tab").flatMap { args[safe: $0 + 1] }.flatMap { tabs[$0] }
                 let settings =
-                    args.contains("--network-settings") ? AnyView(NetworkSettings()) : AnyView(SettingsView())
+                    args.contains("--network-settings") ? AnyView(NetworkSettings()) : tab ?? AnyView(SettingsView())
                 let host = NSHostingView(rootView: settings.background(Color(nsColor: .windowBackgroundColor)))
                 let window = NSWindow(
                     contentRect: NSRect(x: 0, y: 0, width: 480, height: 700), styleMask: [.titled], backing: .buffered,

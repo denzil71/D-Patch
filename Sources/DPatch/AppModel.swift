@@ -75,7 +75,7 @@ final class AppModel: ObservableObject {
     @Published var order: ListOrder = Prefs.listOrder {
         didSet { Prefs.listOrder = order }
     }
-    /// Settings › General › Show CVEs with no fix yet.
+    /// Settings › Display › Show CVEs with no fix yet.
     @Published var showUnfixed = Prefs.showUnfixed {
         didSet { if !showUnfixed, fixFilter == FixKind.none { fixFilter = nil } }
     }
