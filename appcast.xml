@@ -6,6 +6,18 @@
     <description>D-Patch updates</description>
     <language>en</language>
     <item>
+      <title>D-Patch 1.7.4</title>
+      <pubDate>Mon, 21 Dec 2026 18:40:03 +0000</pubDate>
+      <sparkle:version>36</sparkle:version>
+      <sparkle:shortVersionString>1.7.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/denzil71/D-Patch/releases/tag/v1.7.4</sparkle:fullReleaseNotesLink>
+      <description sparkle:format="markdown"><![CDATA[**Settings, rearranged**
+
+Settings now has five short tabs (Scanning, Display, Databases, Network and Updates) instead of one long General tab, so each fits even a small screen, and the gaps above and below Settings on tall screens in 1.7.3 are gone.]]></description>
+      <enclosure url="https://github.com/denzil71/D-Patch/releases/download/v1.7.4/D-Patch-1.7.4.dmg" length="5608463" type="application/octet-stream" sparkle:edSignature="LMStiMprTQHqs0sIl147O/wRWAsuduNNUTRnPodfuZGPikoIPl29virTsqM5kr3WCA/awEMkQZB6AeBzcshJAQ=="/>
+    </item>
+    <item>
       <title>D-Patch 1.7.3</title>
       <pubDate>Mon, 21 Dec 2026 17:20:14 +0000</pubDate>
       <sparkle:version>35</sparkle:version>
