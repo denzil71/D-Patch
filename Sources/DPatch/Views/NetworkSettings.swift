@@ -16,8 +16,7 @@ struct NetworkSettings: View {
             shareSection
         }
         .formStyle(.grouped)
-        .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPane()
         .sheet(isPresented: $addingMac) { AddMacSheet() }
         .sheet(isPresented: $sharing) { ShareMacSheet() }
         .confirmationDialog(

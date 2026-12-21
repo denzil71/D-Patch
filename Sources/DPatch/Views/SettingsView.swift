@@ -144,8 +144,7 @@ private struct GeneralSettings: View {
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)
-        .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPane()
         .onChange(of: autoscanEnabled) { applySchedule() }
         .onChange(of: hour) { applySchedule() }
         .onChange(of: minute) { applySchedule() }
@@ -258,8 +257,7 @@ private struct DatabaseSettings: View {
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)
-        .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPane()
     }
 }
 
@@ -321,5 +319,35 @@ struct Footnote: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension View {
+    /// Sizes a Settings tab to its content, but never taller than the screen.
+    func settingsPane() -> some View { modifier(SettingsPaneSize()) }
+}
+
+/// A Settings tab is as tall as its content, so the window fits it; but on a smaller display that
+/// can be taller than the screen, which left the bottom behind the Dock and the last sections out of
+/// reach. Then the tab is capped at the screen's height and scrolls instead.
+private struct SettingsPaneSize: ViewModifier {
+    /// The screen's usable height, less the window's title bar and tabs.
+    static var maxHeight: CGFloat {
+        #if DEBUG
+            // To check the scrolling layout without a small screen.
+            if let h = ProcessInfo.processInfo.environment["DPATCH_SETTINGS_MAX_HEIGHT"].flatMap(Double.init) {
+                return h
+            }
+        #endif
+        return max(320, (NSScreen.main?.visibleFrame.height ?? 800) - 110)
+    }
+
+    func body(content: Content) -> some View {
+        ViewThatFits(in: .vertical) {
+            content.fixedSize(horizontal: false, vertical: true)
+            content.frame(height: Self.maxHeight)
+        }
+        .frame(width: 520)
+        .frame(maxHeight: Self.maxHeight)
     }
 }
