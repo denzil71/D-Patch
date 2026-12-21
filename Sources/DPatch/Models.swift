@@ -71,6 +71,13 @@ enum ItemKind: String, Codable {
 }
 
 /// Something installed on this Mac that a CVE can apply to.
+/// Why Homebrew disabled a formula or cask ("unsupported", "deprecated upstream"…), and what it
+/// suggests instead, if anything.
+struct HomebrewDisabled: Codable, Hashable {
+    var reason: String?
+    var replacement: String?
+}
+
 struct InventoryItem: Codable, Hashable {
     var kind: ItemKind
     var name: String
@@ -88,6 +95,9 @@ struct InventoryItem: Codable, Hashable {
     var homepage: String?
     /// The app's Sparkle update feed (`SUFeedURL` in its Info.plist), when it has one.
     var updateFeed: String?
+    /// Set when Homebrew has disabled this formula or cask: it can't be installed or upgraded any
+    /// more, so Homebrew offers no fix even if its list shows a newer version.
+    var homebrewDisabled: HomebrewDisabled?
 
     var key: String { "\(kind.rawValue):\(caskToken ?? bundleID ?? name)" }
 }

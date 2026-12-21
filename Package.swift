@@ -14,6 +14,9 @@ let package = Package(
             name: "DPatch",
             dependencies: ["HighlightSwift", "SwiftTerm", .product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/DPatch"),
-        .testTarget(name: "DPatchTests", dependencies: ["DPatch"], path: "Tests/DPatchTests"),
+        .testTarget(
+            name: "DPatchTests", dependencies: ["DPatch"], path: "Tests/DPatchTests",
+            // Read straight from the source folder by DisabledFormulaTests.
+            exclude: ["postgresql14-brew-info.json"]),
     ]
 )

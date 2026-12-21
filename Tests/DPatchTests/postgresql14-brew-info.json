@@ -1,0 +1,23 @@
+{
+ "formulae": [
+  {
+   "name": "postgresql@14",
+   "homepage": "https://www.postgresql.org/",
+   "versions": {
+    "stable": "14.25",
+    "head": null,
+    "bottle": true
+   },
+   "installed": [
+    {
+     "version": "14.20"
+    }
+   ],
+   "disabled": true,
+   "disable_reason": "unsupported",
+   "disable_replacement_formula": null,
+   "disable_replacement_cask": null
+  }
+ ],
+ "casks": []
+}
