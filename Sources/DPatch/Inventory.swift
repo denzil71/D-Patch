@@ -25,6 +25,7 @@ enum Inventory {
     static func collect(warnings: inout [String]) async -> [InventoryItem] {
         var items: [InventoryItem] = [macOSItem()]
         var caskApps: [String: (token: String, latest: String)] = [:]  // "Firefox.app" -> cask
+        var disabledCasks: [String: HomebrewDisabled] = [:]  // by token
 
         if let brew = Shell.brewPath {
             do {
@@ -34,21 +35,24 @@ enum Inventory {
                     guard let installed = f.installed.last?.version else { continue }
                     let base = f.name.split(separator: "@").first.map(String.init) ?? f.name
                     let n = normalizeName(base)
-                    items.append(
-                        InventoryItem(
-                            kind: .formula, name: f.name, version: installed,
-                            aliases: [n] + (formulaAliases[n] ?? []),
-                            latestVersion: f.versions.stable, homepage: f.homepage))
+                    var item = InventoryItem(
+                        kind: .formula, name: f.name, version: installed,
+                        aliases: [n] + (formulaAliases[n] ?? []),
+                        latestVersion: f.versions.stable, homepage: f.homepage)
+                    item.homebrewDisabled = f.disabledInfo
+                    items.append(item)
                 }
                 for c in info.casks {
                     guard let installed = c.installed else { continue }
                     let apps = c.artifacts.flatMap { $0.app ?? [] }
+                    disabledCasks[c.token] = c.disabledInfo
                     if apps.isEmpty {
-                        items.append(
-                            InventoryItem(
-                                kind: .cask, name: c.token, version: installed,
-                                aliases: [normalizeName(c.token)],
-                                caskToken: c.token, latestVersion: c.version, homepage: c.homepage))
+                        var item = InventoryItem(
+                            kind: .cask, name: c.token, version: installed,
+                            aliases: [normalizeName(c.token)],
+                            caskToken: c.token, latestVersion: c.version, homepage: c.homepage)
+                        item.homebrewDisabled = c.disabledInfo
+                        items.append(item)
                     }
                     for a in apps { caskApps[a] = (c.token, c.version) }
                 }
@@ -66,6 +70,7 @@ enum Inventory {
                 if let cask = caskApps[(app as NSString).lastPathComponent] {
                     item.caskToken = cask.token
                     item.latestVersion = cask.latest
+                    item.homebrewDisabled = disabledCasks[cask.token]
                     item.aliases.append(normalizeName(cask.token))
                 }
                 items.append(item)
@@ -117,7 +122,7 @@ enum Inventory {
     }
 }
 
-private struct BrewInfo: Decodable {
+struct BrewInfo: Decodable {
     struct Formula: Decodable {
         struct Versions: Decodable { var stable: String? }
         struct Installed: Decodable { var version: String }
@@ -125,6 +130,23 @@ private struct BrewInfo: Decodable {
         var homepage: String?
         var versions: Versions
         var installed: [Installed]
+        var disabled: Bool?
+        enum CodingKeys: String, CodingKey {
+            case name, homepage, versions, installed, disabled
+            case disableReason = "disable_reason"
+            case disableReplacementFormula = "disable_replacement_formula"
+            case disableReplacementCask = "disable_replacement_cask"
+        }
+        var disableReason: String?
+        var disableReplacementFormula: String?
+        var disableReplacementCask: String?
+
+        var disabledInfo: HomebrewDisabled? {
+            disabled == true
+                ? HomebrewDisabled(
+                    reason: disableReason?.replacingOccurrences(of: "_", with: " "),
+                    replacement: disableReplacementFormula ?? disableReplacementCask) : nil
+        }
     }
     struct Cask: Decodable {
         struct Artifact: Decodable {
@@ -141,6 +163,23 @@ private struct BrewInfo: Decodable {
         var version: String
         var installed: String?
         var artifacts: [Artifact]
+        var disabled: Bool?
+        enum CodingKeys: String, CodingKey {
+            case token, homepage, version, installed, artifacts, disabled
+            case disableReason = "disable_reason"
+            case disableReplacementFormula = "disable_replacement_formula"
+            case disableReplacementCask = "disable_replacement_cask"
+        }
+        var disableReason: String?
+        var disableReplacementFormula: String?
+        var disableReplacementCask: String?
+
+        var disabledInfo: HomebrewDisabled? {
+            disabled == true
+                ? HomebrewDisabled(
+                    reason: disableReason?.replacingOccurrences(of: "_", with: " "),
+                    replacement: disableReplacementCask ?? disableReplacementFormula) : nil
+        }
     }
     var formulae: [Formula]
     var casks: [Cask]

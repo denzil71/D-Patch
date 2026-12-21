@@ -28,6 +28,8 @@ A macOS app that checks the software on this Mac against CVEs from the NVD (Nati
   - App installed from its developer's website that updates itself with [Sparkle](https://sparkle-project.org) → D-Patch reads the app's own update feed (`SUFeedURL` in its Info.plist) for the newest release on the default channel that runs on this macOS, and offers it as **from developer**, with its release notes. The update opens the app: choose **Check for Updates** in its app menu to finish. This is preferred to replacing the app with a Homebrew cask. Only the developer's public feed is fetched (HTTPS only, at most once a day, cached in `vendor-feeds.json`), and only for apps with a CVE. Turn it off in **Settings › CVE Databases**.
   - macOS, Safari and other Apple software → `softwareupdate --install`
 
+  A formula or cask that Homebrew has **disabled** (e.g. postgresql@14, unsupported since November 2026) gets no Homebrew fix, even when Homebrew's list shows a newer version, because `brew upgrade` won't install it; its CVEs say why and suggest the replacement Homebrew names, if any.
+
   CVEs without such an update are still listed, marked **No fix yet**, with the fixed version where the vendor names one. They can't be ticked; scan again later. To leave them out of the list and the scan notification, turn off **Settings › General › Show CVEs with no fix yet** (on by default); the list header then says how many are hidden.
 
 ### Window

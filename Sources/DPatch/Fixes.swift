@@ -41,6 +41,9 @@ final class FixResolver {
             return c
         }
 
+        // A disabled formula or cask can't be installed or upgraded, whatever version Homebrew's list
+        // shows: offering it would only repeat "already installed" (postgresql@14, December 2026).
+        if item.homebrewDisabled != nil { return nil }
         let latest = await latestVersion(of: item)
         switch item.kind {
         case .formula:
@@ -126,6 +129,7 @@ final class FixResolver {
         struct Formula: Decodable {
             struct Versions: Decodable { var stable: String? }
             var versions: Versions
+            var disabled: Bool?
         }
         var result: String?
         let encoded = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? name
@@ -133,7 +137,9 @@ final class FixResolver {
             do {
                 let (data, resp) = try await URLSession.shared.data(from: url)
                 if (resp as? HTTPURLResponse)?.statusCode == 200 {
-                    result = try JSONDecoder().decode(Formula.self, from: data).versions.stable
+                    let formula = try JSONDecoder().decode(Formula.self, from: data)
+                    // Disabled upstream since this Mac's last `brew update`: nothing to upgrade to.
+                    result = formula.disabled == true ? nil : formula.versions.stable
                 }
             } catch {
                 if !reportedAPIFailure {
@@ -315,6 +321,7 @@ final class FixResolver {
             var token: String
             var version: String
             var artifacts: [Artifact]
+            var disabled: Bool?
         }
         let url = Storage.base.appendingPathComponent("cask.json")
         let age =
@@ -332,7 +339,7 @@ final class FixResolver {
         var map: [String: CaskEntry] = [:]
         var tokens: [String: String] = [:]
         if let data = try? Data(contentsOf: url), let casks = try? JSONDecoder().decode([Cask].self, from: data) {
-            for c in casks where c.version != "latest" {
+            for c in casks where c.version != "latest" && c.disabled != true {
                 tokens[c.token] = c.version
                 for app in c.artifacts.flatMap({ $0.app ?? [] }) where map[app] == nil {
                     map[app] = CaskEntry(token: c.token, version: c.version)

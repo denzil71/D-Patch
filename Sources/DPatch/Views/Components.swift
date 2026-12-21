@@ -270,6 +270,14 @@ extension Finding {
 
     /// Why there's nothing to install, and what is known about a fix.
     var noFixExplanation: String {
+        if let disabled = item.homebrewDisabled {
+            let why = disabled.reason.map { " (\($0))" } ?? ""
+            let instead =
+                disabled.replacement.map { "Homebrew suggests `\($0)` instead." }
+                ?? "Move to a supported version: `brew search \(item.name.split(separator: "@").first ?? "")` lists them."
+            return
+                "Homebrew has disabled \(item.name)\(why), so it can't be upgraded any more, even though its list shows a newer version. \(instead) Remove \(item.name) once nothing needs it."
+        }
         let source: String
         switch item.kind {
         case .formula, .cask: source = "Homebrew doesn't offer a version"
