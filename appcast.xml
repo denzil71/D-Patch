@@ -6,6 +6,19 @@
     <description>D-Patch updates</description>
     <language>en</language>
     <item>
+      <title>D-Patch 1.7.3</title>
+      <pubDate>Mon, 21 Dec 2026 17:20:14 +0000</pubDate>
+      <sparkle:version>35</sparkle:version>
+      <sparkle:shortVersionString>1.7.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/denzil71/D-Patch/releases/tag/v1.7.3</sparkle:fullReleaseNotesLink>
+      <description sparkle:format="markdown"><![CDATA[**Two fixes: Homebrew's disabled formulae, and Settings on smaller screens**
+
+- No more update loop for formulae Homebrew has disabled. Homebrew disabled some formulae it no longer supports (postgresql@14, for example) but still lists a newer version, so D-Patch offered an update that Homebrew refuses to install, and offered it again after every scan. D-Patch now reads Homebrew's disabled flag: it no longer offers those updates, and the CVEs explain why and suggest moving to a supported version.
+- Settings fit smaller screens. On a smaller display, a Settings tab could be taller than the screen, running behind the Dock with its last sections out of reach. Tabs now scroll instead.]]></description>
+      <enclosure url="https://github.com/denzil71/D-Patch/releases/download/v1.7.3/D-Patch-1.7.3.dmg" length="5608315" type="application/octet-stream" sparkle:edSignature="mbPWwItUVHxdPE+Y2Ipz0dVEkCWRCEbWQedkJ2Ob8c7GQESoB/m6m6NBIE2qosy89EFSF/QPnSeQsKztysBFCw=="/>
+    </item>
+    <item>
       <title>D-Patch 1.7.2</title>
       <pubDate>Tue, 15 Dec 2026 14:37:22 +0000</pubDate>
       <sparkle:version>34</sparkle:version>
