@@ -7,6 +7,9 @@
 # Bump BUILD_NUMBER before the final release, so Sparkle offers it to beta testers.
 # Notarized releases are also added to the Sparkle appcast on the gh-pages branch
 # (https://denzil71.github.io/D-Patch/appcast.xml), which installed copies check for updates.
+# Runs on the self-hosted Mac mini runner (label dpatch-release), which keeps its files between
+# jobs, so the last step always removes the signing keychain, keys and gh-pages worktree.
+# Only tag pushes run this workflow, and only maintainers can push tags.
 name: Release
 
 on:
@@ -19,7 +22,8 @@ permissions:
 jobs:
   release:
     name: Release ${{ github.ref_name }}
-    runs-on: macos-26
+    runs-on: [self-hosted, macOS, ARM64, dpatch-release]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,7 +76,8 @@ jobs:
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           security import "$RUNNER_TEMP/developer-id.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
-          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security list-keychains -d user | tr -d '"' > "$RUNNER_TEMP/keychains-before"
+          security list-keychains -d user -s "$KEYCHAIN" $(cat "$RUNNER_TEMP/keychains-before")
           rm "$RUNNER_TEMP/developer-id.p12"
           IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | sed -nE 's/.*"(Developer ID Application: [^"]+)".*/\1/p' | head -1)
           if [[ -z "$IDENTITY" ]]; then
@@ -169,6 +174,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin gh-pages
+          git worktree prune  # forgets a worktree an interrupted release left behind
           git worktree add pages FETCH_HEAD
           python3 -I Scripts/appcast.py pages/appcast.xml "$VERSION" "$BUILD" "$URL" \
             "$SPARKLE_LENGTH" "$SPARKLE_SIGNATURE" "$NOTES" "$MIN_MACOS"
@@ -176,3 +182,17 @@ jobs:
           git -C pages add appcast.xml
           git -C pages commit -m "Appcast: D-Patch $VERSION"
           git -C pages push origin HEAD:gh-pages
+      - name: Clean up
+        # A self-hosted runner keeps the user's keychain search list and the workspace between jobs.
+        if: always()
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          if [[ -f "$RUNNER_TEMP/keychains-before" ]]; then
+            security list-keychains -d user -s $(grep -v "signing.keychain-db" "$RUNNER_TEMP/keychains-before")
+          fi
+          [[ -f "$KEYCHAIN" ]] && security delete-keychain "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/notary-key.p8" "$RUNNER_TEMP/sparkle.key" \
+            "$RUNNER_TEMP/sparkle-notes.md" "$RUNNER_TEMP/keychains-before"
+          [[ -d pages ]] && git worktree remove --force pages
+          git worktree prune
+          security list-keychains -d user
