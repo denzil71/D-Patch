@@ -75,6 +75,16 @@ jobs:
           security set-keychain-settings -lut 3600 "$KEYCHAIN"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           security import "$RUNNER_TEMP/developer-id.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          # Apple's Developer ID G2 intermediate, which Xcode installs only for its own user: without
+          # it the identity isn't valid for the runner's user. Pinned to its SHA-256.
+          curl -fsSL https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/DeveloperIDG2CA.cer"
+          G2_SHA=$(shasum -a 256 "$RUNNER_TEMP/DeveloperIDG2CA.cer" | cut -d' ' -f1)
+          if [[ "$G2_SHA" != "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a" ]]; then
+            echo "::error::Apple's Developer ID G2 certificate doesn't match its pinned SHA-256 ($G2_SHA)."
+            exit 1
+          fi
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$KEYCHAIN"
+          rm "$RUNNER_TEMP/DeveloperIDG2CA.cer"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
           security list-keychains -d user | tr -d '"' > "$RUNNER_TEMP/keychains-before"
           security list-keychains -d user -s "$KEYCHAIN" $(cat "$RUNNER_TEMP/keychains-before")
@@ -192,7 +202,7 @@ jobs:
           fi
           [[ -f "$KEYCHAIN" ]] && security delete-keychain "$KEYCHAIN"
           rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/notary-key.p8" "$RUNNER_TEMP/sparkle.key" \
-            "$RUNNER_TEMP/sparkle-notes.md" "$RUNNER_TEMP/keychains-before"
+            "$RUNNER_TEMP/sparkle-notes.md" "$RUNNER_TEMP/keychains-before" "$RUNNER_TEMP/DeveloperIDG2CA.cer"
           [[ -d pages ]] && git worktree remove --force pages
           git worktree prune
           security list-keychains -d user
