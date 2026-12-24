@@ -250,7 +250,7 @@ extension SoftwareHealthChecks {
                     "It says which Electron versions still get security fixes. Check the connection and run the audit again.",
                 checkedWith: cmd, returned: "no answer")
         }
-        let old = electronApps.filter { releases.line(for: $0.version)?.status == .unsupported }
+        let old = electronApps.filter { releases.isSupported($0.version) == false }
         let evidence = electronApps.map { "\($0.name): Electron \($0.version)" }.joined(separator: ", ")
         guard !old.isEmpty else {
             return AuditResult(

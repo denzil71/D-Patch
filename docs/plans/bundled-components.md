@@ -74,6 +74,12 @@ Rules 1 and 2 are exact. Rule 3 is an inference from dates, so it's labelled "li
 
 ## As built
 
-- *Rule 2* applies only to the older supported lines. On the newest line Electron's Chromium versions are Google's, so a CVE fixed after Electron's newest release still counts: there's no Electron fix yet, and the app is affected.
-- Chrome CVEs for other platforms ("Google Chrome on Android prior to…") are skipped for bundled Chromium.
-- The audit's **Apps on old Electron** check (Software health) recommends updating apps on an unsupported line.
+**The three rules were replaced after the first real scan.** On a real Mac, Electron 45 (the newest line, Chromium 156) was matched against every Chrome CVE fixed in Chromium 157–159: Electron's newest line doesn't follow Google's Chromium versions either, and gets Chrome's fixes copied in like the older supported lines. So no line can be judged by version. The rule now, for Chromium inside Electron:
+
+- **A Chrome CVE counts only if it was published after the installed Electron release came out** (its date in Electron's release list). Fixes for earlier CVEs are assumed to be in it. An Electron version missing from the list (a custom build) isn't checked.
+- The details say whether a newer Electron on the same line has come out since, which very likely fixes CVEs published before it.
+- The cut-off is the CVE's publication date, as decided. A CVE published a few days after Chrome shipped its fix may already be in an Electron release from between the two, so a few CVEs can be counted that are already fixed. Chrome's release date for the fixed version would be more exact, but needs Chrome's release notes as a second source.
+
+Also:
+- Chrome CVEs for other platforms ("Google Chrome on Android prior to…") are skipped, and so are those in parts of Chrome that Electron doesn't include: Omnibox, Side Panel, Chromoting, Autofill, Passwords, Bookmarks, tab strip, groups and search, Split View, Reading List, New Tab Page, Customize Chrome, Glic, Lens, Safe Browsing, the updater and Sync (named in the CVE's description, "… in Omnibox in Google Chrome …").
+- The audit's **Apps on old Electron** check (Software health) recommends updating apps on a line Electron no longer supports (older than its newest three).

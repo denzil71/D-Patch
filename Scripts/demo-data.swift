@@ -43,6 +43,7 @@ enum ItemKind: String, Codable {
 struct ElectronLine: Codable {
     var status: String
     var version: String
+    var released: Date
     var newest: String
     var newestDate: Date
 }
@@ -208,11 +209,13 @@ let chromeAliases = ["chrome", "chromium", "googlechrome"]
 let discordChromium = component(
     "chromium", "Chromium", "140.0.7339.214", in: discord, aliases: chromeAliases, vendor: "google",
     via: "Electron 39.8.1",
-    line: ElectronLine(status: "unsupported", version: "39.8.1", newest: "39.8.4", newestDate: day(120)))
+    line: ElectronLine(
+        status: "unsupported", version: "39.8.1", released: day(140), newest: "39.8.4", newestDate: day(120)))
 let slackChromium = component(
     "chromium", "Chromium", "152.0.7977.120", in: slack, aliases: chromeAliases, vendor: "google",
     via: "Electron 44.10.0",
-    line: ElectronLine(status: "backported", version: "44.10.0", newest: "44.13.3", newestDate: day(6)))
+    line: ElectronLine(
+        status: "supported", version: "44.10.0", released: day(30), newest: "44.13.3", newestDate: day(6)))
 let iinaSparkle = component(
     "sparkle", "Sparkle", "2.4.2", in: iina, aliases: ["sparkle", "sparkleprojectsparkle"], vendor: "sparkleproject")
 
@@ -429,7 +432,7 @@ add(
         notesURL: "https://www.iina.io/release-note/1.5.2.html", notesTitle: "IINA 1.5.2 release notes"))
 
 // Chrome CVEs: Discord's unsupported Electron gets all of them (grouped into one row in the list);
-// Slack's backported line only those published before its line's newest release.
+// Slack's Electron only those published after its release, 30 days ago.
 let chromeBugs = [
     ("Use after free in Mojo", Severity.critical, 9.6, 40), ("Type Confusion in V8", .high, 8.8, 33),
     ("Heap buffer overflow in Skia", .high, 8.8, 27), ("Out of bounds write in ANGLE", .high, 8.8, 21),

@@ -64,12 +64,13 @@ import Testing
 
     @Test func linesAndTheirStatus() throws {
         let r = Self.releases
-        #expect(r.line(for: "45.5.0")?.status == .newest)
-        #expect(r.line(for: "44.10.0")?.status == .backported)
-        #expect(r.line(for: "43.10.1")?.status == .backported)
+        #expect(r.line(for: "45.5.0")?.status == .supported)
+        #expect(r.line(for: "44.10.0")?.status == .supported)
+        #expect(r.line(for: "43.10.1")?.status == .supported)
         #expect(r.line(for: "39.8.1")?.status == .unsupported)
         let line = try #require(r.line(for: "44.10.0"))
         #expect(line.newest == "44.13.3")
+        #expect(line.released == Self.day("2026-11-01"))
         #expect(!line.isNewestOnLine)
         #expect(r.line(for: "44.13.3")?.isNewestOnLine == true)
     }
@@ -87,19 +88,29 @@ import Testing
         #expect(BundledComponents.chromium(in: [custom], releases: Self.releases).isEmpty)
     }
 
-    @Test func unsupportedAndNewestLinesGoByVersion() {
-        let cve = Self.chromeCVE(published: "2026-12-20")
-        #expect(BundledComponents.applies(cve, to: Self.chromium(electron: "39.8.1")))
-        #expect(BundledComponents.applies(cve, to: Self.chromium(electron: "45.5.0")))
+    @Test func goesByTheInstalledReleasesDate() {
+        // Electron 44.10.0 came out on 1 November; fixes for CVEs published before then are in it,
+        // whatever its Chromium version says.
+        let c = Self.chromium(electron: "44.10.0")
+        #expect(!BundledComponents.applies(Self.chromeCVE(published: "2026-10-20"), to: c))
+        #expect(BundledComponents.applies(Self.chromeCVE(published: "2026-11-15"), to: c))
+        // The same on the newest line, and on one Electron no longer supports.
+        #expect(
+            !BundledComponents.applies(Self.chromeCVE(published: "2026-11-20"), to: Self.chromium(electron: "45.5.0")))
+        #expect(
+            BundledComponents.applies(Self.chromeCVE(published: "2026-12-01"), to: Self.chromium(electron: "45.5.0")))
+        #expect(
+            BundledComponents.applies(Self.chromeCVE(published: "2026-08-01"), to: Self.chromium(electron: "39.8.1")))
     }
 
-    @Test func backportedLineGoesByDate() {
-        let behind = Self.chromium(electron: "44.10.0")  // newest on the line: 44.13.3, 18 December
-        #expect(BundledComponents.applies(Self.chromeCVE(published: "2026-12-01"), to: behind))
-        #expect(!BundledComponents.applies(Self.chromeCVE(published: "2026-12-19"), to: behind))
-        // The newest release on its line has every fix Electron has made.
-        let current = Self.chromium(electron: "44.13.3")
-        #expect(!BundledComponents.applies(Self.chromeCVE(published: "2026-12-01"), to: current))
+    @Test func browserOnlyPartsAreSkipped() {
+        let omnibox = Self.chromeCVE(
+            published: "2026-12-20", summary: "Use after free in Omnibox in Google Chrome prior to 157.0 allowed…")
+        let v8 = Self.chromeCVE(
+            published: "2026-12-20", summary: "Type Confusion in V8 in Google Chrome prior to 157.0 allowed…")
+        let c = Self.chromium(electron: "45.5.0")
+        #expect(!BundledComponents.applies(omnibox, to: c))
+        #expect(BundledComponents.applies(v8, to: c))
     }
 
     @Test func otherPlatformsAreSkipped() {

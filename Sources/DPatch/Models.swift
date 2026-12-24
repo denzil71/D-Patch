@@ -110,36 +110,35 @@ struct BundledComponent: Codable, Hashable {
         }
         var s = inside + (via.map { " (in \($0))" } ?? "") + "."
         if let line = electronLine {
-            switch line.status {
-            case .unsupported:
+            let date = { (d: Date) in d.formatted(date: .long, time: .omitted) }
+            if line.status == .unsupported {
                 s +=
-                    " Electron \(line.version.split(separator: ".").first ?? "") is no longer supported, so its Chromium gets no fixes: every Chrome CVE fixed since applies."
-            case .newest:
-                s += " Its Chromium version follows Google's, so this is matched by version."
-            case .backported:
+                    " Electron \(line.version.split(separator: ".").first ?? "") is no longer supported, so it gets no more of Chrome's fixes."
+            }
+            s +=
+                " Electron copies Chrome's security fixes into its Chromium without changing its version or naming the CVEs, so D-Patch goes by date: Electron \(line.version) came out on \(date(line.released)), and this CVE was published after it."
+            if !line.isNewestOnLine {
                 s +=
-                    " Electron fixes this line by copying Chrome's fixes in without changing its Chromium version or naming the CVEs. Electron released \(line.newest) on \(line.newestDate.formatted(date: .long, time: .omitted)), after this CVE was published, so that release very likely fixes it."
+                    " Electron \(line.newest), released \(date(line.newestDate)), very likely fixes it if it was published before then."
             }
         }
         return s + " Updating \(hostName) is the only way to update it."
     }
 }
 
-/// Where an Electron release stands among Electron's supported release lines.
+/// Where an Electron release stands among Electron's release lines.
 struct ElectronLine: Codable, Hashable {
     enum Status: String, Codable {
-        /// The newest major line: its Chromium version tracks Google's, so comparing versions is exact.
-        case newest
-        /// One of the two older supported lines: Chromium fixes are backported without changing
-        /// its Chromium version, and without naming the CVEs.
-        case backported
-        /// Older than Electron's three supported lines: nothing is fixed any more.
+        /// One of Electron's three newest major lines, which get Chrome's security fixes.
+        case supported
+        /// Older than those: no more fixes.
         case unsupported
     }
 
     var status: Status
-    /// The installed Electron version.
+    /// The installed Electron version, and when it came out.
     var version: String
+    var released: Date
     /// The newest release on the same major line, and when it came out.
     var newest: String
     var newestDate: Date

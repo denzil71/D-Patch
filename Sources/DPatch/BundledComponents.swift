@@ -91,19 +91,24 @@ enum BundledComponents {
     /// Chrome's CVEs for other platforms ("Google Chrome on Android prior to…") aren't in a Mac app.
     static let otherPlatforms = ["on Android", "on Windows", "on iOS", "on Linux", "on ChromeOS", "on Chrome OS"]
 
-    /// Whether a CVE the matcher found applies to this component. For Chromium inside an older
-    /// Electron line, whose fixes are backported without changing its Chromium version:
-    /// - the newest release on the line has had every fix Electron is going to make, so none apply;
-    /// - an older one has a CVE only if it was published before the line's newest release, which
-    ///   very likely includes the fix (Electron's notes don't name the CVEs, so the date decides).
-    /// The newest line tracks Google's Chromium versions and an unsupported line gets nothing, so for
-    /// those the version comparison stands.
+    /// Parts of Chrome that Electron doesn't include: the browser's own interface and services.
+    static let browserOnly = [
+        "Omnibox", "SidePanel", "Side Panel", "Chromoting", "Autofill", "Passwords", "Password Manager",
+        "Bookmarks", "Tab Strip", "TabStrip", "Tab Groups", "Tab Search", "Split View", "Reading List",
+        "New Tab Page", "Customize Chrome", "Glic", "Lens", "Safe Browsing", "Updater", "Sync",
+    ]
+
+    /// Whether a CVE the matcher found applies to this component. Electron copies Chrome's security
+    /// fixes into its Chromium without changing the Chromium version or naming the CVEs, so for
+    /// Chromium inside Electron the version can't decide: a Chrome CVE counts only if it was published
+    /// after the installed Electron release came out. Chrome CVEs for other platforms, or in parts of
+    /// Chrome that Electron doesn't include, never count.
     static func applies(_ cve: CVERecord, to item: InventoryItem) -> Bool {
         guard let c = item.component, c.kind == .chromium else { return true }
         if otherPlatforms.contains(where: { cve.summary.contains("Google Chrome \($0)") }) { return false }
-        guard let line = c.electronLine, line.status == .backported else { return true }
-        if line.isNewestOnLine { return false }
-        return cve.published < line.newestDate
+        if browserOnly.contains(where: { cve.summary.contains(" in \($0) in Google Chrome") }) { return false }
+        guard let line = c.electronLine else { return true }
+        return cve.published > line.released
     }
 }
 
@@ -137,17 +142,19 @@ struct ElectronReleases {
     /// The newest three major lines, newest first: the ones Electron still fixes.
     var supportedMajors: [Int] { Array(Set(releases.compactMap { Self.major($0.version) }).sorted(by: >).prefix(3)) }
 
+    /// Whether Electron still fixes this version's major line; nil if the version can't be read.
+    func isSupported(_ version: String) -> Bool? { Self.major(version).map(supportedMajors.contains) }
+
     /// Where `version` stands: its line's status and newest release.
     func line(for version: String) -> ElectronLine? {
         guard let m = Self.major(version) else { return nil }
         let sameLine = releases.filter { Self.major($0.version) == m }
         guard let newest = sameLine.max(by: { Version.isLess($0.version, $1.version) }),
-            let date = Self.day(newest.date)
+            let date = Self.day(newest.date), let released = release(version).flatMap({ Self.day($0.date) })
         else { return nil }
-        let supported = supportedMajors
-        let status: ElectronLine.Status =
-            m == supported.first ? .newest : supported.contains(m) ? .backported : .unsupported
-        return ElectronLine(status: status, version: version, newest: newest.version, newestDate: date)
+        return ElectronLine(
+            status: supportedMajors.contains(m) ? .supported : .unsupported, version: version, released: released,
+            newest: newest.version, newestDate: date)
     }
 
     static func day(_ s: String) -> Date? {
