@@ -16,7 +16,7 @@ import Testing
          {"nightly": true}]
         """
 
-    static let releases = try! ElectronReleases(data: Data(releasesJSON.utf8))
+    static let releases = (try? ElectronReleases(data: Data(releasesJSON.utf8)))!
 
     static let slack = InventoryItem(
         kind: .app, name: "Slack", version: "4.47.1", aliases: ["slack"], vendorHint: "tinyspeck",
