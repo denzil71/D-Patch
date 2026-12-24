@@ -102,6 +102,17 @@ struct BundledComponent: Codable, Hashable {
         }
     }
 
+    /// Why a bundled Chromium can have so many CVEs: shown with its group row and on its page.
+    var countNote: String? {
+        guard kind == .chromium else { return nil }
+        guard let line = electronLine else {
+            return
+                "Chrome fixes dozens of CVEs a month, and every one fixed after this Chromium version is counted. Only \(hostName)'s developer can update it."
+        }
+        return
+            "Why so many? Chrome fixes dozens of CVEs a month, and Electron doesn't say which ones it has copied in. So every Chrome CVE published since Electron \(line.version) came out on \(line.released.formatted(date: .long, time: .omitted)) is counted, and a few may already be fixed."
+    }
+
     /// For a CVE's details: what bundles it, and how sure the match is.
     var explanation: String {
         let inside = "\(hostName) \(hostVersion) bundles its own copy of \(displayName)"

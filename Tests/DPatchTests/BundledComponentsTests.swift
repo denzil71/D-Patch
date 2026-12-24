@@ -188,4 +188,10 @@ import Testing
         #expect(r.finding.contains("Slack uses Electron 39.8.1"))
         #expect(r.finding.contains("(45, 44, 43)"))
     }
+
+    @Test func groupsSayWhyTheCountIsHigh() throws {
+        let note = try #require(Self.chromium(electron: "44.10.0").component?.countNote)
+        #expect(note.contains("published since Electron 44.10.0 came out on"))
+        #expect(BundledComponents.item(.sparkle, version: "2.6.1", in: Self.slack).component?.countNote == nil)
+    }
 }

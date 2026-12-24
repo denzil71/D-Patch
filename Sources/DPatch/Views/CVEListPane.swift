@@ -328,6 +328,12 @@ private struct ComponentGroupRow: View {
                     Spacer(minLength: 6)
                     if let fix = group.fixes.first { FixCapsule(fix: fix) } else { NoFixCapsule() }
                 }
+                if n > 1, let note = group.item.component?.countNote {
+                    Label(note, systemImage: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(.vertical, 4)
@@ -394,6 +400,12 @@ private struct PackageHeader: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if Set(found.map(\.cve.id)).count > 1, let note = item.component?.countNote {
+                    Label(note, systemImage: "info.circle")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(spacing: 8) {
                     if let fix = fixes.first {
                         Button("Update \(item.updateName)…") { model.update(found) }
