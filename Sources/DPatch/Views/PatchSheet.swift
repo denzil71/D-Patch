@@ -158,7 +158,7 @@ struct PatchSheet: View {
                     HStack(spacing: 12) {
                         PackageIcon(item: u.item).frame(width: 30, height: 30)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(u.item.name).fontWeight(.semibold).lineLimit(1)
+                            Text(u.item.updateName).fontWeight(.semibold).lineLimit(1)
                             Text(source(u)).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                             if let notes = u.fix.notesLink {
                                 Link(notes.title, destination: notes.url).font(.callout).help(notes.url.absoluteString)
@@ -189,7 +189,7 @@ struct PatchSheet: View {
 
     /// "3.14.10 → 3.14.11 · Homebrew", "… · App Store, finishes there".
     private func source(_ u: AvailableUpdate) -> String {
-        let versions = "\(u.item.version) → \(FixResolver.plain(u.fix.toVersion))"
+        let versions = "\(u.item.updateFromVersion) → \(FixResolver.plain(u.fix.toVersion))"
         switch u.fix.method {
         case .brewFormula, .brewCask: return "\(versions) · Homebrew"
         case .brewCaskReplace: return "\(versions) · Homebrew, replacing the copy installed outside it"

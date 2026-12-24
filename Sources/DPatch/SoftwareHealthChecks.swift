@@ -4,7 +4,7 @@ import Foundation
 /// notarized or need Rosetta, and background items. Only end of life uses the network: it asks
 /// endoflife.date about product names (python, nodejs…), nothing else.
 enum SoftwareHealthChecks {
-    static let all: [AuditCheck] = [endOfLife, deprecated, notarization, intelOnly, backgroundItems]
+    static let all: [AuditCheck] = [endOfLife, electron, deprecated, notarization, intelOnly, backgroundItems]
 
     static let brewCandidates = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
 
@@ -208,6 +208,74 @@ extension SoftwareHealthChecks {
                     reference: "endoflife.date"))
         }
         return results
+    }
+}
+
+// MARK: Electron
+
+extension SoftwareHealthChecks {
+    /// Apps built on an Electron release line that Electron no longer fixes: the Chromium inside them
+    /// gets no security fixes, whatever the app's own version (docs/plans/bundled-components.md).
+    static let electron = AuditCheck(id: "electron", title: "Apps on old Electron") { runner in
+        let cmd = "Electron Framework's Info.plist · releases.electronjs.org/releases.json"
+        let checked = await each(await apps(runner)) { app -> String? in
+            guard
+                let out = await runner.run(
+                    "/usr/bin/defaults",
+                    [
+                        "read",
+                        "\(app)/\(BundledComponents.electronPlist.replacingOccurrences(of: ".plist", with: ""))",
+                        "CFBundleVersion",
+                    ]),
+                out.status == 0
+            else { return nil }
+            return BundledComponents.leadingVersion(out.text)
+        }
+        let electronApps = checked.compactMap { app, v in v.map { (name: appName(app), version: $0) } }
+        if electronApps.isEmpty {
+            return AuditResult(
+                id: "electron", group: .software, status: .passed, title: "No apps use Electron",
+                finding: "No app bundles Electron, so none carries its own copy of Chromium.",
+                checkedWith: cmd, returned: "no Electron apps")
+        }
+        guard
+            let out = await runner.run(
+                "/usr/bin/curl", ["-sf", "--max-time", "30", ElectronReleases.url.absoluteString]),
+            out.status == 0, let data = out.text.data(using: .utf8), let releases = try? ElectronReleases(data: data)
+        else {
+            return AuditResult(
+                id: "electron", group: .software, status: .couldntCheck, title: "Apps on old Electron",
+                finding: "D-Patch couldn't download Electron's release list.",
+                why:
+                    "It says which Electron versions still get security fixes. Check the connection and run the audit again.",
+                checkedWith: cmd, returned: "no answer")
+        }
+        let old = electronApps.filter { releases.line(for: $0.version)?.status == .unsupported }
+        let evidence = electronApps.map { "\($0.name): Electron \($0.version)" }.joined(separator: ", ")
+        guard !old.isEmpty else {
+            return AuditResult(
+                id: "electron", group: .software, status: .passed,
+                title: electronApps.count == 1
+                    ? "1 Electron app is supported" : "\(electronApps.count) Electron apps are supported",
+                finding: "Every app built on Electron uses a release line that still gets security fixes ("
+                    + releases.supportedMajors.map(String.init).joined(separator: ", ") + ").",
+                checkedWith: cmd, returned: evidence)
+        }
+        let names = old.map(\.name)
+        return AuditResult(
+            id: "electron", group: .software, status: .recommended,
+            title: old.count == 1
+                ? "Update \(names[0]): its Electron no longer gets fixes" : "Update \(old.count) apps on old Electron",
+            finding: old.map { "\($0.name) uses Electron \($0.version)" }.joined(separator: "; ")
+                + ". Electron only fixes its newest three release lines ("
+                + releases.supportedMajors.map(String.init).joined(separator: ", ") + ").",
+            why:
+                "Electron apps carry their own copy of Chromium, and an unsupported Electron line gets none of Chrome's security fixes, so the app is open to them whatever its own version.",
+            steps: [
+                "Update \(listed(names)) to the newest version: the developer may have moved to a supported Electron.",
+                "If the newest version still uses an old Electron, ask the developer, or look for an alternative that's maintained.",
+            ],
+            checkedWith: cmd, returned: evidence, reference: "electronjs.org/docs/latest/tutorial/electron-timelines")
     }
 }
 

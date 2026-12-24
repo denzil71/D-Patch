@@ -74,6 +74,7 @@ enum Inventory {
                     item.aliases.append(normalizeName(cask.token))
                 }
                 items.append(item)
+                if Prefs.bundledComponents { items += BundledComponents.find(in: item) }
             }
         }
         return items

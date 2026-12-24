@@ -28,7 +28,13 @@ enum Scanner {
     private static func liveScan(progress: @escaping (String) -> Void) async throws -> ScanResult {
         var warnings: [String] = []
         progress("Taking inventory of installed software…")
-        let items = await Inventory.collect(warnings: &warnings)
+        var items = await Inventory.collect(warnings: &warnings)
+        if items.contains(where: { $0.component?.kind == .electron }) {
+            progress("Checking the Chromium inside Electron apps…")
+            let (releases, warning) = await ElectronReleases.load()
+            if let releases { items += BundledComponents.chromium(in: items, releases: releases) }
+            if let warning { warnings.append(warning) }
+        }
 
         let lookback = min(max(Prefs.lookbackDays, 7), 365)
         let severities = Prefs.severities
@@ -40,11 +46,16 @@ enum Scanner {
         let resolver = FixResolver()
         var findings: [Finding] = []
         for item in items {
-            let hits = matcher.hits(for: item)
+            let hits = matcher.hits(for: item).filter { BundledComponents.applies($0.cve, to: item) }
             guard !hits.isEmpty, let installed = Version(item.version) else { continue }
             progress("Looking for fixes for \(item.name)…")
+            // A component is fixed by updating the app it's inside: any newer version of the app.
+            let host = item.component.flatMap { c in items.first { $0.key == c.hostKey } }
+            let hostFix = host == nil ? nil : await resolver.fix(for: host!, ranges: [])
             for hit in hits {
-                let fix = await resolver.fix(for: item, ranges: hit.ranges, references: hit.cve.references)
+                let fix =
+                    item.component == nil
+                    ? await resolver.fix(for: item, ranges: hit.ranges, references: hit.cve.references) : hostFix
                 if let f = finding(hit, item: item, installed: installed, fix: fix) { findings.append(f) }
             }
         }

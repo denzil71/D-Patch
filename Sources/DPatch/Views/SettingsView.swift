@@ -186,6 +186,7 @@ struct UpdateSettings: View {
 struct DatabaseSettings: View {
     @AppStorage("epssEnabled") private var epssEnabled = true
     @AppStorage("vendorFeeds") private var vendorFeeds = true
+    @AppStorage("bundledComponents") private var bundledComponents = true
     @AppStorage("lookbackDays") private var lookbackDays = 90
     @AppStorage("nvdAPIKey") private var apiKey = ""
     @AppStorage("cveSources") private var sourcesRaw = CVESource.kev.rawValue
@@ -256,6 +257,17 @@ struct DatabaseSettings: View {
                         Text("App developers' update feeds")
                         Text(
                             "Finds fixes in the update feeds of apps installed from their developers' websites."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Toggle(isOn: $bundledComponents) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Components bundled inside apps")
+                        Text(
+                            "Checks the Chromium (in Electron apps) and Sparkle that apps ship inside themselves. Downloads Electron's public release list."
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)

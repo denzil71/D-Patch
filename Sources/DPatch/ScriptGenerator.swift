@@ -133,7 +133,8 @@ enum ScriptGenerator {
     static func steps(for findings: [Finding], rescan: Bool) -> [String] {
         let fixes = self.fixes(for: findings)
         func name(_ fix: Fix) -> String {
-            findings.first { $0.fix?.method == fix.method && $0.fix?.target == fix.target }?.item.name ?? fix.target
+            findings.first { $0.fix?.method == fix.method && $0.fix?.target == fix.target }?.item.updateName
+                ?? fix.target
         }
         var steps: [String] = []
         if fixes.contains(where: { [.brewFormula, .brewCask, .brewCaskReplace].contains($0.method) }) {

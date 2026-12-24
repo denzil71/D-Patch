@@ -68,6 +68,83 @@ struct CVERecord: Codable, Identifiable {
 
 enum ItemKind: String, Codable {
     case formula, cask, app, macos
+    /// A framework bundled inside an app (`InventoryItem.component`).
+    case component
+}
+
+/// A framework an app ships inside itself, with CVEs of its own (docs/plans/bundled-components.md).
+/// Its fix is always an update of the app it's inside.
+struct BundledComponent: Codable, Hashable {
+    enum Kind: String, Codable {
+        /// Electron itself (its own CVEs, CPE electronjs:electron).
+        case electron
+        /// Chromium, inside Electron or the Chromium Embedded Framework (Chrome's CVEs).
+        case chromium
+        /// The Sparkle update framework.
+        case sparkle
+    }
+
+    var kind: Kind
+    /// The app it's inside: its `InventoryItem.key`, name and version.
+    var hostKey: String
+    var hostName: String
+    var hostVersion: String
+    /// What bundles Chromium: "Electron 45.5.0" or "CEF 128.4.12".
+    var via: String?
+    /// For Chromium inside Electron: where that Electron release stands.
+    var electronLine: ElectronLine?
+
+    var displayName: String {
+        switch kind {
+        case .electron: "Electron"
+        case .chromium: "Chromium"
+        case .sparkle: "Sparkle"
+        }
+    }
+
+    /// For a CVE's details: what bundles it, and how sure the match is.
+    var explanation: String {
+        let inside = "\(hostName) \(hostVersion) bundles its own copy of \(displayName)"
+        guard kind == .chromium else {
+            return inside + ", which has this CVE. Updating \(hostName) is the only way to update it."
+        }
+        var s = inside + (via.map { " (in \($0))" } ?? "") + "."
+        if let line = electronLine {
+            switch line.status {
+            case .unsupported:
+                s +=
+                    " Electron \(line.version.split(separator: ".").first ?? "") is no longer supported, so its Chromium gets no fixes: every Chrome CVE fixed since applies."
+            case .newest:
+                s += " Its Chromium version follows Google's, so this is matched by version."
+            case .backported:
+                s +=
+                    " Electron fixes this line by copying Chrome's fixes in without changing its Chromium version or naming the CVEs. Electron released \(line.newest) on \(line.newestDate.formatted(date: .long, time: .omitted)), after this CVE was published, so that release very likely fixes it."
+            }
+        }
+        return s + " Updating \(hostName) is the only way to update it."
+    }
+}
+
+/// Where an Electron release stands among Electron's supported release lines.
+struct ElectronLine: Codable, Hashable {
+    enum Status: String, Codable {
+        /// The newest major line: its Chromium version tracks Google's, so comparing versions is exact.
+        case newest
+        /// One of the two older supported lines: Chromium fixes are backported without changing
+        /// its Chromium version, and without naming the CVEs.
+        case backported
+        /// Older than Electron's three supported lines: nothing is fixed any more.
+        case unsupported
+    }
+
+    var status: Status
+    /// The installed Electron version.
+    var version: String
+    /// The newest release on the same major line, and when it came out.
+    var newest: String
+    var newestDate: Date
+
+    var isNewestOnLine: Bool { !Version.isLess(version, newest) }
 }
 
 /// Something installed on this Mac that a CVE can apply to.
@@ -98,8 +175,14 @@ struct InventoryItem: Codable, Hashable {
     /// Set when Homebrew has disabled this formula or cask: it can't be installed or upgraded any
     /// more, so Homebrew offers no fix even if its list shows a newer version.
     var homebrewDisabled: HomebrewDisabled?
+    /// Set when this is a framework inside an app rather than something installed in its own right.
+    var component: BundledComponent?
 
     var key: String { "\(kind.rawValue):\(caskToken ?? bundleID ?? name)" }
+
+    /// What an update installs: the app a component is inside, or the item itself.
+    var updateName: String { component?.hostName ?? name }
+    var updateFromVersion: String { component?.hostVersion ?? version }
 }
 
 enum FixMethod: String, Codable {

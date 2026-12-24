@@ -117,6 +117,12 @@ enum Prefs {
         set { d.set(newValue, forKey: "vendorFeeds") }
     }
     /// Download EPSS's exploit-likelihood scores with each scan (on by default).
+    /// Settings › Databases › Components bundled inside apps (Electron, Chromium, Sparkle).
+    static var bundledComponents: Bool {
+        get { d.object(forKey: "bundledComponents") as? Bool ?? true }
+        set { d.set(newValue, forKey: "bundledComponents") }
+    }
+
     static var epssEnabled: Bool {
         get { d.object(forKey: "epssEnabled") as? Bool ?? true }
         set { d.set(newValue, forKey: "epssEnabled") }

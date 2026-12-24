@@ -10,6 +10,12 @@ struct CVEListPane: View {
         let entries = model.visibleEntries
         let fixable = entries.filter(\.isFixable)
         let waiting = entries.filter { !$0.isFixable }
+        // A package's page lists every CVE; elsewhere bundled Chromium's are one row per app.
+        let isPackage: Bool = {
+            if case .item? = model.sidebar { return true }
+            return false
+        }()
+        let split = isPackage ? (rows: entries, groups: []) : ComponentGroup.split(entries)
         VStack(spacing: 0) {
             if case .item(let key)? = model.sidebar, let package = model.package(key) {
                 PackageHeader(package: package)
@@ -42,14 +48,18 @@ struct CVEListPane: View {
                         }
                         if !fixable.isEmpty {
                             Section {
-                                ForEach(fixable) { CVERow(entry: $0).tag($0.id) }
+                                ForEach(split.groups.filter(\.isFixable)) { ComponentGroupRow(group: $0).tag($0.id) }
+                                ForEach(split.rows.filter(\.isFixable)) { CVERow(entry: $0).tag($0.id) }
                             } header: {
                                 SectionTitle(title: "Fixable now", count: fixable.count)
                             }
                         }
                         if !waiting.isEmpty {
                             Section {
-                                ForEach(waiting) { CVERow(entry: $0).tag($0.id) }
+                                ForEach(split.groups.filter { !$0.isFixable }) {
+                                    ComponentGroupRow(group: $0).tag($0.id)
+                                }
+                                ForEach(split.rows.filter { !$0.isFixable }) { CVERow(entry: $0).tag($0.id) }
                             } header: {
                                 SectionTitle(title: "No fix yet", count: waiting.count)
                             } footer: {
@@ -65,6 +75,12 @@ struct CVEListPane: View {
                         }
                     }
                     .listStyle(.inset)
+                    .onChange(of: model.selection) {
+                        // A group row opens its app's Chromium page, which lists the CVEs one by one.
+                        if let group = model.selection.first(where: { $0.hasPrefix(ComponentGroup.prefix) }) {
+                            model.sidebar = .item(String(group.dropFirst(ComponentGroup.prefix.count)))
+                        }
+                    }
                 }
                 if !model.ticked.isEmpty { SelectionBar() }
             }
@@ -256,7 +272,10 @@ struct CVERow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     Spacer(minLength: 6)
-                    if let fix = entry.fixes.first {
+                    // On a package's page, its own update, not another affected item's.
+                    if let fix = packageView.flatMap({ item in entry.findings.first { $0.item.key == item.key }?.fix })
+                        ?? entry.fixes.first
+                    {
                         FixCapsule(fix: fix)
                     } else {
                         NoFixCapsule()
@@ -265,6 +284,54 @@ struct CVERow: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// The Chromium CVEs inside one app, as one row: how many, how many exploited, the worst, and
+/// the app update that fixes them. Selecting it opens the app's Chromium page.
+private struct ComponentGroupRow: View {
+    @EnvironmentObject var model: AppModel
+    let group: ComponentGroup
+
+    var body: some View {
+        let keys = group.fixes.map(\.key)
+        let n = group.entries.count
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            if !model.isRemote {
+                Toggle(
+                    "",
+                    isOn: Binding(
+                        get: { !keys.isEmpty && keys.allSatisfy(model.ticked.contains) },
+                        set: { on in for fix in group.fixes { model.setTicked(fix, on) } })
+                )
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .disabled(!group.isFixable)
+                .help(group.isFixable ? "Include the update for \(group.item.updateName)" : "No fix published yet")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Label(group.item.name, systemImage: "shippingbox").fontWeight(.semibold).lineLimit(1)
+                    Spacer(minLength: 6)
+                    if group.exploited > 0 { ExploitedBadge(short: true) }
+                    SeverityCapsule(severity: group.top.severity, score: group.top.score)
+                }
+                HStack(spacing: 8) {
+                    Text(
+                        "\(n) CVE\(n == 1 ? "" : "s")"
+                            + (group.exploited > 0 ? ", \(group.exploited) exploited" : "")
+                            + (group.item.component?.via.map { " · \($0)" } ?? "")
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    Spacer(minLength: 6)
+                    if let fix = group.fixes.first { FixCapsule(fix: fix) } else { NoFixCapsule() }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .help("Show each CVE in \(group.item.name)")
     }
 }
 
@@ -329,7 +396,7 @@ private struct PackageHeader: View {
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     if let fix = fixes.first {
-                        Button("Update \(item.name)…") { model.update(found) }
+                        Button("Update \(item.updateName)…") { model.update(found) }
                             .buttonStyle(.borderedProminent)
                             .help(fix.summary)
                         FixCapsule(fix: fix)
@@ -363,6 +430,7 @@ private struct PackageHeader: View {
         switch item.kind {
         case .formula, .cask: "No newer version in Homebrew yet"
         case .macos: "No fixing update from Apple yet"
+        case .component: "No newer version of \(item.component?.hostName ?? "the app") yet"
         case .app:
             item.caskToken != nil
                 ? "No newer version in Homebrew yet"

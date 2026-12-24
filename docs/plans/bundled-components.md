@@ -1,6 +1,6 @@
 # Plan: components bundled inside apps
 
-Status: planned (December 2026). Not started.
+Status: built (December 2026), for the next release.
 
 ## Why
 
@@ -66,8 +66,14 @@ Rules 1 and 2 are exact. Rule 3 is an inference from dates, so it's labelled "li
 - A recorded `releases.json` slice in the test resources, so tests don't download it.
 - Demo data: one Electron app behind on its line, one Sparkle 1 app.
 
-## Open questions
+## Decisions
 
-- **Rule 3's window.** Publication date is the simplest cut-off. Chrome's release date for the fixed version would be more exact, but needs a second source (Chrome's release notes). Start with publication date?
-- **CEF and other Chromium embeds** (Chromium Embedded Framework, `Chromium Embedded Framework.framework`): its version maps to Chromium too, with no backport line structure. Worth adding in the same release, or later?
-- **Volume.** Chrome has dozens of CVEs a month. An app on an unsupported Electron line could show 100+. Show them grouped under one row per app ("Chromium in Discord: 63 CVEs, 4 exploited") rather than one row each?
+- **Rule 3's cut-off is the CVE's publication date.** Chrome's release date would be more exact but needs a second source.
+- **CEF is included**: its Chromium version comes from `chromium-X` in the framework's version strings, or a version shaped like Chromium's; without either it isn't checked. Matched by version (CEF has no backport lines).
+- **Chromium CVEs are grouped**: one row per app in the list, opening that app's Chromium page with each CVE. A CVE that also affects something else (Google Chrome itself) stays a row of its own.
+
+## As built
+
+- *Rule 2* applies only to the older supported lines. On the newest line Electron's Chromium versions are Google's, so a CVE fixed after Electron's newest release still counts: there's no Electron fix yet, and the app is affected.
+- Chrome CVEs for other platforms ("Google Chrome on Android prior to…") are skipped for bundled Chromium.
+- The audit's **Apps on old Electron** check (Software health) recommends updating apps on an unsupported line.

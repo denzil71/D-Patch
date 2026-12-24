@@ -103,6 +103,46 @@ struct CVEEntry: Identifiable {
     }
 }
 
+/// The Chromium CVEs inside one app, as one row of the list: an app on an old Electron can have
+/// dozens. Its package page lists them one by one.
+struct ComponentGroup: Identifiable {
+    var item: InventoryItem
+    var entries: [CVEEntry]
+
+    static let prefix = "group:"
+    var id: String { Self.prefix + item.key }
+    var findings: [Finding] { entries.flatMap(\.findings).filter { $0.item.key == item.key } }
+    var fixes: [Fix] {
+        var seen = Set<String>()
+        return findings.compactMap(\.fix).filter { seen.insert($0.key).inserted }
+    }
+    var isFixable: Bool { !fixes.isEmpty }
+    var exploited: Int { entries.filter(\.isExploited).count }
+    /// The most severe CVE in it.
+    var top: CVERecord { entries.map(\.cve).max { ($0.severity, $0.score) < ($1.severity, $1.score) }! }
+
+    static func isGrouped(_ finding: Finding) -> Bool { finding.item.component?.kind == .chromium }
+
+    /// Splits the list: CVEs found only in bundled Chromium go into one group per app; the rest
+    /// stay rows. A CVE that also affects something else (Google Chrome itself) stays a row.
+    static func split(_ entries: [CVEEntry]) -> (rows: [CVEEntry], groups: [ComponentGroup]) {
+        var rows: [CVEEntry] = []
+        var byItem: [String: (item: InventoryItem, entries: [CVEEntry])] = [:]
+        for e in entries {
+            guard e.findings.allSatisfy(isGrouped) else {
+                rows.append(e)
+                continue
+            }
+            for f in e.findings { byItem[f.item.key, default: (f.item, [])].entries.append(e) }
+        }
+        let groups = byItem.values.map { ComponentGroup(item: $0.item, entries: $0.entries) }
+            .sorted {
+                ($0.top.severity, $0.entries.count, $1.item.name) > ($1.top.severity, $1.entries.count, $0.item.name)
+            }
+        return (rows, groups)
+    }
+}
+
 /// An installed item in the sidebar's Homebrew or Applications section.
 struct PackageSummary: Identifiable {
     var item: InventoryItem

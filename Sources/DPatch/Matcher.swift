@@ -54,7 +54,7 @@ struct Matcher {
             // plugin isn't Discord.
             guard alias.count >= 3 else { continue }
             for e in byProduct[alias] ?? [] {
-                let strict = item.kind == .app || item.kind == .macos
+                let strict = item.kind == .app || item.kind == .macos || item.kind == .component
                 if !strict || vendorIsItself(e.vendor) {
                     found[e.cve, default: []].insert(e.range)
                 }

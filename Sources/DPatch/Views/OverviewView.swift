@@ -202,7 +202,7 @@ private struct ReadyToUpdate: View {
                     ) {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(u.item.name).fontWeight(.medium).lineLimit(1)
+                                Text(u.item.updateName).fontWeight(.medium).lineLimit(1)
                                 Text(detail(u)).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer(minLength: 8)
@@ -241,7 +241,7 @@ private struct ReadyToUpdate: View {
         let ids = u.cveIDs
         let fixes = ids.count == 1 ? "fixes \(ids[0])" : "fixes \(ids[0]) and \(ids.count - 1) more"
         let source = u.fix.sourceName.replacingOccurrences(of: "the ", with: "")
-        return "\(u.item.version) → \(FixResolver.plain(u.fix.toVersion)) · \(source) · \(fixes)"
+        return "\(u.item.updateFromVersion) → \(FixResolver.plain(u.fix.toVersion)) · \(source) · \(fixes)"
     }
 }
 
