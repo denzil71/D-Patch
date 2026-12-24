@@ -282,6 +282,10 @@ extension Finding {
         switch item.kind {
         case .formula, .cask: source = "Homebrew doesn't offer a version"
         case .macos: source = "Apple Software Update doesn't offer a version"
+        case .component:
+            let host = item.component?.hostName ?? "the app"
+            return
+                "No newer version of \(host) is available yet. Only \(host)'s developer can update the \(item.component?.displayName ?? "framework") inside it. D-Patch checks again on every scan."
         case .app:
             source =
                 item.caskToken != nil
@@ -306,6 +310,7 @@ extension InventoryItem {
         case .formula: "Homebrew"
         case .cask: "Homebrew cask"
         case .macos: "Apple"
+        case .component: "Inside \(component?.hostName ?? "an app")"
         case .app:
             isAppStore
                 ? "App Store"

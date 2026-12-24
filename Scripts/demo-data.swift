@@ -37,7 +37,24 @@ struct CVERecord: Codable {
 }
 
 enum ItemKind: String, Codable {
-    case formula, cask, app, macos
+    case formula, cask, app, macos, component
+}
+
+struct ElectronLine: Codable {
+    var status: String
+    var version: String
+    var released: Date
+    var newest: String
+    var newestDate: Date
+}
+
+struct BundledComponent: Codable {
+    var kind: String
+    var hostKey: String
+    var hostName: String
+    var hostVersion: String
+    var via: String?
+    var electronLine: ElectronLine?
 }
 
 struct InventoryItem: Codable {
@@ -51,6 +68,7 @@ struct InventoryItem: Codable {
     var caskToken: String?
     var latestVersion: String?
     var isAppStore: Bool = false
+    var component: BundledComponent?
 
     var key: String { "\(kind.rawValue):\(caskToken ?? bundleID ?? name)" }
 }
@@ -169,8 +187,41 @@ let iina = app(
     "IINA", "1.3.5", bundleID: "com.colliderli.iina", path: "/Applications/IINA.app",
     aliases: ["iina"], vendor: "iina")
 
+/// Apps' bundled frameworks (BundledComponents): Discord on an Electron line Electron no longer fixes,
+/// Slack a few releases behind on a line that still gets backported fixes, and IINA's Sparkle.
+let discord = app(
+    "Discord", "0.0.320", bundleID: "com.hnc.Discord", path: "/Applications/Discord.app",
+    aliases: ["discord"], vendor: "hnc")
+
+func component(
+    _ kind: String, _ name: String, _ version: String, in host: InventoryItem, aliases: [String], vendor: String,
+    via: String? = nil, line: ElectronLine? = nil
+) -> InventoryItem {
+    var item = InventoryItem(
+        kind: .component, name: "\(name) in \(host.name)", version: version, aliases: aliases, vendorHint: vendor,
+        bundleID: "\(host.bundleID ?? host.name)#\(kind)", path: host.path, caskToken: nil, latestVersion: nil)
+    item.component = BundledComponent(
+        kind: kind, hostKey: host.key, hostName: host.name, hostVersion: host.version, via: via, electronLine: line)
+    return item
+}
+
+let chromeAliases = ["chrome", "chromium", "googlechrome"]
+let discordChromium = component(
+    "chromium", "Chromium", "140.0.7339.214", in: discord, aliases: chromeAliases, vendor: "google",
+    via: "Electron 39.8.1",
+    line: ElectronLine(
+        status: "unsupported", version: "39.8.1", released: day(140), newest: "39.8.4", newestDate: day(120)))
+let slackChromium = component(
+    "chromium", "Chromium", "152.0.7977.120", in: slack, aliases: chromeAliases, vendor: "google",
+    via: "Electron 44.10.0",
+    line: ElectronLine(
+        status: "supported", version: "44.10.0", released: day(30), newest: "44.13.3", newestDate: day(6)))
+let iinaSparkle = component(
+    "sparkle", "Sparkle", "2.4.2", in: iina, aliases: ["sparkle", "sparkleprojectsparkle"], vendor: "sparkleproject")
+
 let items = [
-    curl, openssl, node, jq, ffmpeg, vlc, firefox, slack, zoom, numbers, keynote, safari, macOS, iina,
+    curl, openssl, node, jq, ffmpeg, vlc, firefox, slack, zoom, numbers, keynote, safari, macOS, iina, discord,
+    discordChromium, slackChromium, iinaSparkle,
 ]
 
 // MARK: - CVEs and the fixes they should show
@@ -380,6 +431,43 @@ add(
         .vendor, "/Applications/IINA.app", "1.5.2", "IINA's developer: update 1.3.5 → 1.5.2 from within the app",
         notesURL: "https://www.iina.io/release-note/1.5.2.html", notesTitle: "IINA 1.5.2 release notes"))
 
+// Chrome CVEs: Discord's unsupported Electron gets all of them (grouped into one row in the list);
+// Slack's Electron only those published after its release, 30 days ago.
+let chromeBugs = [
+    ("Use after free in Mojo", Severity.critical, 9.6, 40), ("Type Confusion in V8", .high, 8.8, 33),
+    ("Heap buffer overflow in Skia", .high, 8.8, 27), ("Out of bounds write in ANGLE", .high, 8.8, 21),
+    ("Inappropriate implementation in V8", .high, 8.1, 15), ("Use after free in Dawn", .high, 8.8, 9),
+    ("Insufficient validation of untrusted input in WebRTC", .medium, 6.5, 4),
+    ("Heap buffer overflow in WebGPU", .high, 8.8, 2),
+]
+for (i, bug) in chromeBugs.enumerated() {
+    let id = "CVE-2026-5\(1001 + i)"
+    let fixed = "156.0.8078.\(100 + i * 8)"
+    cves.append(
+        cve(
+            id, bug.1, bug.2, bug.1 == .critical ? criticalVector : bug.1 == .medium ? mediumVector : highVector,
+            "\(bug.0) in Google Chrome prior to \(fixed) allowed a remote attacker to potentially exploit heap corruption via a crafted HTML page.",
+            published: day(bug.3),
+            ranges: [range(vendor: "google", product: "chrome", end: fixed)],
+            references: ["https://chromereleases.googleblog.com/"]))
+    fixes["\(id)|\(discordChromium.key)"] = fix(
+        .brewCaskReplace, "discord", "0.0.331",
+        "Homebrew: install cask discord over the existing app, 0.0.320 → 0.0.331")
+    fixes["\(id)|\(slackChromium.key)"] = fix(
+        .brewCaskReplace, "slack", "4.40.0", "Homebrew: install cask slack over the existing app, 4.39.0 → 4.40.0")
+}
+
+add(
+    cve(
+        "CVE-2026-51101", .high, 7.8, highVector,
+        "Sparkle before 2.6.4 lets a local attacker replace a signed update while it is being installed, so the app installs code the developer didn't sign.",
+        published: day(12),
+        ranges: [range(vendor: "sparkle-project", product: "sparkle", end: "2.6.4")]),
+    iinaSparkle,
+    fix(
+        .vendor, "/Applications/IINA.app", "1.5.2", "IINA's developer: update 1.3.5 → 1.5.2 from within the app",
+        notesURL: "https://www.iina.io/release-note/1.5.2.html", notesTitle: "IINA 1.5.2 release notes"))
+
 // MARK: - macOS updates
 
 /// What Apple Software Update offers, shown at the top of the list whatever the CVEs.
@@ -426,6 +514,8 @@ let sources: [String: [SourceRecord]] = [
         kev("CVE-2026-50001", added: "2026-11-02", ransomware: true), osv("CVE-2026-50001"), euvd("EUVD-2026-90001"),
     ],
     "CVE-2026-50004": [osv("CVE-2026-50004", ghsa: "GHSA-demo-node-0004"), euvd("EUVD-2026-90004")],
+    "CVE-2026-51001": [kev("CVE-2026-51001", added: "2026-11-20")],
+    "CVE-2026-51002": [kev("CVE-2026-51002", added: "2026-11-27")],
     "CVE-2026-50005": [kev("CVE-2026-50005", added: "2026-10-28")],
     "CVE-2026-50002": [euvd("EUVD-2026-90002")],
 ]

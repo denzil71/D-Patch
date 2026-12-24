@@ -104,7 +104,25 @@ struct DemoAuditRunner: CommandRunning {
             a["/usr/bin/defaults read /Applications/\(name).app/Contents/Info CFBundleExecutable"] = ok(name)
             a["/usr/bin/lipo -archs /Applications/\(name).app/Contents/MacOS/\(name)"] = ok(archs)
         }
+        a.merge(Self.electronAnswers(day: day), uniquingKeysWith: { $1 })
         answers = a
+    }
+
+    /// Slack on an Electron line that no longer gets fixes, and Electron's release list.
+    private static func electronAnswers(day: (Double) -> String) -> [String: CommandOutput] {
+        let electron = BundledComponents.electronPlist.replacingOccurrences(of: ".plist", with: "")
+        return [
+            "/usr/bin/defaults read /Applications/Slack.app/\(electron) CFBundleVersion": CommandOutput(
+                status: 0, text: "39.8.1"),
+            "/usr/bin/curl -sf --max-time 30 \(ElectronReleases.url.absoluteString)": CommandOutput(
+                status: 0,
+                text: """
+                    [{"version": "45.8.2", "date": "\(day(-6))", "chrome": "156.0.8078.159"},
+                     {"version": "44.13.3", "date": "\(day(-6))", "chrome": "152.0.7977.169"},
+                     {"version": "43.10.1", "date": "\(day(-6))", "chrome": "150.0.7871.250"},
+                     {"version": "39.8.4", "date": "\(day(-120))", "chrome": "140.0.7339.249"}]
+                    """),
+        ]
     }
 
     func run(_ path: String, _ args: [String]) async -> CommandOutput? {

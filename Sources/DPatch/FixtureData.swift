@@ -32,8 +32,8 @@ enum FixtureData {
         let matcher = Matcher(cves: cves)
         let resolver = FixResolver(online: false)
         var findings: [Finding] = []
-        for item in items {
-            let hits = matcher.hits(for: item)
+        for item in items where item.component == nil || Prefs.bundledComponents {
+            let hits = matcher.hits(for: item).filter { BundledComponents.applies($0.cve, to: item) }
             guard !hits.isEmpty else { continue }
             guard let installed = Version(item.version) else { continue }
             for hit in hits {

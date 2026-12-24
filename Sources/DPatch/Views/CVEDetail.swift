@@ -219,6 +219,13 @@ private struct FixBox: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                if let component = finding.item.component {
+                    Label(component.explanation, systemImage: "shippingbox")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 2)
+                }
                 if let fix {
                     if let notes = fix.notesLink {
                         Link(notes.title, destination: notes.url).font(.callout)
@@ -236,9 +243,11 @@ private struct FixBox: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
                 Text("Installed → Fixed in").font(.caption).foregroundStyle(.secondary)
-                Text("\(finding.item.version) → \(fix.map { FixResolver.plain($0.toVersion) } ?? finding.fixedIn)")
-                    .font(.callout.monospaced())
-                    .multilineTextAlignment(.trailing)
+                Text(
+                    "\(fix == nil ? finding.item.version : finding.item.updateFromVersion) → \(fix.map { FixResolver.plain($0.toVersion) } ?? finding.fixedIn)"
+                )
+                .font(.callout.monospaced())
+                .multilineTextAlignment(.trailing)
                 Text(fix.map { "via \($0.sourceName)" } ?? finding.item.sourceName)
                     .font(.caption)
                     .foregroundStyle(.secondary)

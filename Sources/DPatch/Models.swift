@@ -68,6 +68,93 @@ struct CVERecord: Codable, Identifiable {
 
 enum ItemKind: String, Codable {
     case formula, cask, app, macos
+    /// A framework bundled inside an app (`InventoryItem.component`).
+    case component
+}
+
+/// A framework an app ships inside itself, with CVEs of its own (docs/plans/bundled-components.md).
+/// Its fix is always an update of the app it's inside.
+struct BundledComponent: Codable, Hashable {
+    enum Kind: String, Codable {
+        /// Electron itself (its own CVEs, CPE electronjs:electron).
+        case electron
+        /// Chromium, inside Electron or the Chromium Embedded Framework (Chrome's CVEs).
+        case chromium
+        /// The Sparkle update framework.
+        case sparkle
+    }
+
+    var kind: Kind
+    /// The app it's inside: its `InventoryItem.key`, name and version.
+    var hostKey: String
+    var hostName: String
+    var hostVersion: String
+    /// What bundles Chromium: "Electron 45.5.0" or "CEF 128.4.12".
+    var via: String?
+    /// For Chromium inside Electron: where that Electron release stands.
+    var electronLine: ElectronLine?
+
+    var displayName: String {
+        switch kind {
+        case .electron: "Electron"
+        case .chromium: "Chromium"
+        case .sparkle: "Sparkle"
+        }
+    }
+
+    /// Why a bundled Chromium can have so many CVEs: shown with its group row and on its page.
+    var countNote: String? {
+        guard kind == .chromium else { return nil }
+        guard let line = electronLine else {
+            return
+                "Chrome fixes dozens of CVEs a month, and every one fixed after this Chromium version is counted. Only \(hostName)'s developer can update it."
+        }
+        return
+            "Why so many? Chrome fixes dozens of CVEs a month, and Electron doesn't say which ones it has copied in. So every Chrome CVE published since Electron \(line.version) came out on \(line.released.formatted(date: .long, time: .omitted)) is counted, and a few may already be fixed."
+    }
+
+    /// For a CVE's details: what bundles it, and how sure the match is.
+    var explanation: String {
+        let inside = "\(hostName) \(hostVersion) bundles its own copy of \(displayName)"
+        guard kind == .chromium else {
+            return inside + ", which has this CVE. Updating \(hostName) is the only way to update it."
+        }
+        var s = inside + (via.map { " (in \($0))" } ?? "") + "."
+        if let line = electronLine {
+            let date = { (d: Date) in d.formatted(date: .long, time: .omitted) }
+            if line.status == .unsupported {
+                s +=
+                    " Electron \(line.version.split(separator: ".").first ?? "") is no longer supported, so it gets no more of Chrome's fixes."
+            }
+            s +=
+                " Electron copies Chrome's security fixes into its Chromium without changing its version or naming the CVEs, so D-Patch goes by date: Electron \(line.version) came out on \(date(line.released)), and this CVE was published after it."
+            if !line.isNewestOnLine {
+                s +=
+                    " Electron \(line.newest), released \(date(line.newestDate)), very likely fixes it if it was published before then."
+            }
+        }
+        return s + " Updating \(hostName) is the only way to update it."
+    }
+}
+
+/// Where an Electron release stands among Electron's release lines.
+struct ElectronLine: Codable, Hashable {
+    enum Status: String, Codable {
+        /// One of Electron's three newest major lines, which get Chrome's security fixes.
+        case supported
+        /// Older than those: no more fixes.
+        case unsupported
+    }
+
+    var status: Status
+    /// The installed Electron version, and when it came out.
+    var version: String
+    var released: Date
+    /// The newest release on the same major line, and when it came out.
+    var newest: String
+    var newestDate: Date
+
+    var isNewestOnLine: Bool { !Version.isLess(version, newest) }
 }
 
 /// Something installed on this Mac that a CVE can apply to.
@@ -98,8 +185,14 @@ struct InventoryItem: Codable, Hashable {
     /// Set when Homebrew has disabled this formula or cask: it can't be installed or upgraded any
     /// more, so Homebrew offers no fix even if its list shows a newer version.
     var homebrewDisabled: HomebrewDisabled?
+    /// Set when this is a framework inside an app rather than something installed in its own right.
+    var component: BundledComponent?
 
     var key: String { "\(kind.rawValue):\(caskToken ?? bundleID ?? name)" }
+
+    /// What an update installs: the app a component is inside, or the item itself.
+    var updateName: String { component?.hostName ?? name }
+    var updateFromVersion: String { component?.hostVersion ?? version }
 }
 
 enum FixMethod: String, Codable {

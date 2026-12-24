@@ -58,6 +58,9 @@ final class FixResolver {
                 summary: "Homebrew: upgrade cask \(token) \(item.version) → \(Self.plain(to))")
         case .macos:
             return await softwareUpdateFix(item, references: references, matching: { $0.hasPrefix("macOS") }, fixes)
+        case .component:
+            // Fixed by updating the app it's inside: the scan asks for that app's fix instead.
+            return nil
         case .app:
             if let token = item.caskToken {
                 guard let to = fixes(latest) else { return nil }
