@@ -6,6 +6,18 @@
     <description>D-Patch updates</description>
     <language>en</language>
     <item>
+      <title>D-Patch 1.7.6</title>
+      <pubDate>Fri, 25 Dec 2026 03:57:22 +0000</pubDate>
+      <sparkle:version>38</sparkle:version>
+      <sparkle:shortVersionString>1.7.6</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/denzil71/D-Patch/releases/tag/v1.7.6</sparkle:fullReleaseNotesLink>
+      <description sparkle:format="markdown"><![CDATA[**Sidebar footer fix**
+
+- The scan footer at the foot of the sidebar now has its own background, so a long list scrolling under it no longer shows through its text.]]></description>
+      <enclosure url="https://github.com/denzil71/D-Patch/releases/download/v1.7.6/D-Patch-1.7.6.dmg" length="5681308" type="application/octet-stream" sparkle:edSignature="desz4ML1kUKQhIzS+JCi6fdDmUpEWvDuW5kdif3EoLefOX4VBflJFwDqG+NSrOaSaeaUbwjJBp+y528NA5OxBw=="/>
+    </item>
+    <item>
       <title>D-Patch 1.7.5</title>
       <pubDate>Thu, 24 Dec 2026 17:38:33 +0000</pubDate>
       <sparkle:version>37</sparkle:version>
