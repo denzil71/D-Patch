@@ -211,6 +211,9 @@ private struct ScanFooter: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
+        // Opaque, so a long sidebar scrolling under it doesn't show through.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bar)
     }
 }
 
